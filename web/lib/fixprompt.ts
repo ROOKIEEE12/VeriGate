@@ -30,11 +30,11 @@ export function fixPrompt(
 ): string {
   const relevant = sortFindings(findings).filter((f) => RANK[f.severity] >= RANK.medium);
   if (relevant.length === 0) {
-    return `CodeCrew found no medium-or-higher problems in ${project} (verdict: ${verdict}).`;
+    return `VeriGate found no medium-or-higher problems in ${project} (verdict: ${verdict}).`;
   }
   const shown = relevant.slice(0, limit);
   const lines = [
-    `CodeCrew verified ${project} and the verdict is ${verdict}. Fix these problems.`,
+    `VeriGate verified ${project} and the verdict is ${verdict}. Fix these problems.`,
     "Rules: do not delete, skip or weaken any test, and do not lower thresholds;",
     "change the code (or add a test) so the check passes for the right reason.",
     "",
@@ -53,7 +53,7 @@ export function fixPrompt(
   if (relevant.length > shown.length) {
     lines.push("", `(${relevant.length - shown.length} more not listed; fix these first.)`);
   }
-  lines.push("", "Afterwards I will re-run `codecrew verify` to check.");
+  lines.push("", "Afterwards I will re-run `verigate verify` to check.");
   return lines.join("\n");
 }
 

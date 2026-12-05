@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.bench.calibration import (
+from verigate.bench.calibration import (
     GOOD,
     RIGHT_THIN,
     WRONG_GREEN,
@@ -25,9 +25,9 @@ from codecrew.bench.calibration import (
     summarize,
     write_project,
 )
-from codecrew.bench.hard_tasks import KNOWN_WRONG
-from codecrew.bench.tasks import get_tasks
-from codecrew.results import GateReport, GateResult, Status
+from verigate.bench.hard_tasks import KNOWN_WRONG
+from verigate.bench.tasks import get_tasks
+from verigate.results import GateReport, GateResult, Status
 
 CSV = get_tasks(["csv_line"])[0]
 

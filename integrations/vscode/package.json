@@ -1,0 +1,61 @@
+{
+  "name": "verigate-vscode",
+  "displayName": "VeriGate Verification",
+  "description": "Deterministic code verification badges, SARIF diagnostics, and quick checks inside VS Code.",
+  "version": "0.2.0",
+  "publisher": "verigate",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Testing"
+  ],
+  "activationEvents": [
+    "workspaceContains:pyproject.toml",
+    "workspaceContains:package.json",
+    "workspaceContains:go.mod",
+    "workspaceContains:Cargo.toml"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "verigate.verifyQuick",
+        "title": "VeriGate: Verify Workspace (Quick)"
+      },
+      {
+        "command": "verigate.verifyChanged",
+        "title": "VeriGate: Verify Changed Files (--changed)"
+      },
+      {
+        "command": "verigate.verifyFull",
+        "title": "VeriGate: Verify Workspace (Full)"
+      }
+    ],
+    "configuration": {
+      "title": "VeriGate",
+      "properties": {
+        "verigate.pythonPath": {
+          "type": "string",
+          "default": "python",
+          "description": "Python interpreter with verigate installed."
+        },
+        "verigate.verifyOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically run diff-scoped quick verification on save."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.9.0"
+  }
+}

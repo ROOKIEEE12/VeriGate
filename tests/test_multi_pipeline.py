@@ -13,16 +13,16 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.agents import (
+from verigate.agents import (
     ContextViolation,
     ImplementerAgent,
     Spec,
     SpecAgent,
     TestAuthorAgent,
 )
-from codecrew.config import GateConfig
-from codecrew.llm import LLMClient, LLMConfig, ScriptedProvider
-from codecrew.pipeline import Pipeline
+from verigate.config import GateConfig
+from verigate.llm import LLMClient, LLMConfig, ScriptedProvider
+from verigate.pipeline import Pipeline
 
 REQ_MARKER = "REQUIREMENT-TEXT-MARKER-4471"
 IMPL_MARKER = "IMPLEMENTATION-MARKER-7f3a"
@@ -92,7 +92,7 @@ def scripted(monkeypatch):
     def factory(responses: list[str]) -> ScriptedProvider:
         provider = ScriptedProvider(responses)
         monkeypatch.setattr(
-            "codecrew.llm.client.select_provider",
+            "verigate.llm.client.select_provider",
             lambda name="auto", script=None: provider,
         )
         return provider
@@ -168,7 +168,7 @@ def test_the_audit_trail_records_what_each_agent_received(scripted, tmp_path: Pa
     scripted([response_spec(), response_impl(), response_tests()])
     pipeline().build("clamp a number", tmp_path / "ws", mode="multi", verify=False)
 
-    trace_file = next((tmp_path / "ws" / ".codecrew" / "traces").glob("*.jsonl"))
+    trace_file = next((tmp_path / "ws" / ".verigate" / "traces").glob("*.jsonl"))
     events = [json.loads(line) for line in
               trace_file.read_text(encoding="utf-8").splitlines()]
     contexts = {e["agent"]: e["keys"] for e in events if e["kind"] == "agent_context"}
@@ -221,7 +221,7 @@ def test_the_approved_spec_is_saved_with_the_workspace(scripted, tmp_path: Path)
     scripted([response_spec(), response_impl(), response_tests()])
     pipeline().build("clamp a number", tmp_path / "ws", mode="multi", verify=False)
 
-    saved = tmp_path / "ws" / ".codecrew" / "spec.json"
+    saved = tmp_path / "ws" / ".verigate" / "spec.json"
     assert saved.exists()
     assert Spec.parse(saved.read_text(encoding="utf-8")).module == "clamp"
 

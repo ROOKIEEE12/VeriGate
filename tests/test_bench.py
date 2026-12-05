@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.bench.hard_tasks import HARD_TASKS, KNOWN_WRONG
-from codecrew.bench import (
+from verigate.bench.hard_tasks import HARD_TASKS, KNOWN_WRONG
+from verigate.bench import (
     BUILD_FAILED,
     CAUGHT,
     FALSE_ALARM,
@@ -28,8 +28,8 @@ from codecrew.bench import (
     get_tasks,
     summarize,
 )
-from codecrew.config import GateConfig
-from codecrew.llm import LLMConfig, ScriptedProvider
+from verigate.config import GateConfig
+from verigate.llm import LLMConfig, ScriptedProvider
 
 
 def run_hidden(tmp_path: Path, module: str, source: str, hidden: str):
@@ -73,8 +73,8 @@ def test_gates_never_reject_the_reference_solution(task, tmp_path: Path):
     is miscalibrated, whatever it was trying to catch. Only the static gates
     run here, since references ship without their own tests.
     """
-    from codecrew.config import GateConfig
-    from codecrew.gates import GateRunner
+    from verigate.config import GateConfig
+    from verigate.gates import GateRunner
 
     (tmp_path / f"{task.module}.py").write_text(task.reference.lstrip("\n"),
                                                 encoding="utf-8")
@@ -182,7 +182,7 @@ def scripted(monkeypatch):
     def factory(responses: list[str]) -> None:
         provider = ScriptedProvider(responses)
         monkeypatch.setattr(
-            "codecrew.llm.client.select_provider",
+            "verigate.llm.client.select_provider",
             lambda name="auto", script=None: provider,
         )
     return factory
@@ -242,7 +242,7 @@ def test_hidden_tests_are_written_outside_the_agents_view(scripted, tmp_path: Pa
     runner.run_task(task)
 
     workspace = tmp_path / "clamp"
-    hidden = workspace / ".codecrew" / "hidden" / "test_hidden.py"
+    hidden = workspace / ".verigate" / "hidden" / "test_hidden.py"
     assert hidden.exists()
     # Not under tests/, so it can never be mistaken for the agent's own.
     assert not (workspace / "tests" / "test_hidden.py").exists()

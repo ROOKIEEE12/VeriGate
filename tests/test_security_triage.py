@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from codecrew.gates.security import _parse_bandit
-from codecrew.results import Severity
+from verigate.gates.security import _parse_bandit
+from verigate.results import Severity
 
 
 def bandit(severity: str, confidence: str, test_id: str = "B000") -> str:
@@ -42,13 +42,13 @@ def test_the_insecure_sample_is_still_rejected(tmp_path):
     import shutil
     from pathlib import Path
 
-    from codecrew.config import GateConfig
-    from codecrew.gates import GateRunner
-    from codecrew.results import Status
+    from verigate.config import GateConfig
+    from verigate.gates import GateRunner
+    from verigate.results import Status
 
     sample = Path(__file__).resolve().parents[1] / "samples" / "strength_vibe"
     shutil.copytree(sample, tmp_path / "ws", ignore=shutil.ignore_patterns(
-        ".codecrew", "__pycache__", ".hypothesis"))
+        ".verigate", "__pycache__", ".hypothesis"))
     report = GateRunner(tmp_path / "ws", GateConfig(sandbox="local")).run(
         only=["G1", "G5"])
     g5 = next(r for r in report.results if r.gate_id == "G5")

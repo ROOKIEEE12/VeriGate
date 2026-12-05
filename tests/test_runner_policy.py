@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from codecrew.config import GateConfig
-from codecrew.gates.coverage import CoverageGate
-from codecrew.gates.runner import GATE_CLASSES, GateRunner, _unmet_dependency
-from codecrew.gates.security import SecurityGate
-from codecrew.gates.syntax import SyntaxGate
-from codecrew.gates.tests import TestGate
-from codecrew.results import Status
+from verigate.config import GateConfig
+from verigate.gates.coverage import CoverageGate
+from verigate.gates.runner import GATE_CLASSES, GateRunner, _unmet_dependency
+from verigate.gates.security import SecurityGate
+from verigate.gates.syntax import SyntaxGate
+from verigate.gates.tests import TestGate
+from verigate.results import Status
 
 
 def test_dependency_is_unmet_unless_it_passed():
@@ -82,14 +82,14 @@ def test_code_without_tests_fails_rather_than_skips(tmp_path: Path):
 
 
 def test_gate_crash_is_reported_as_error_not_pass(monkeypatch, tmp_path: Path):
-    """A bug in CodeCrew must never read as clean code."""
+    """A bug in VeriGate must never read as clean code."""
     (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
 
     class Boom(SecurityGate):
         def check(self, ctx):
             raise RuntimeError("tool exploded")
 
-    from codecrew.gates.base import GateContext
+    from verigate.gates.base import GateContext
 
     ctx = GateContext.build(tmp_path, sandbox=_StubSandbox(tmp_path),
                             config=GateConfig(), evidence_dir=tmp_path / "ev")
@@ -124,7 +124,7 @@ def test_missing_tool_is_skipped_with_a_reason(tmp_path: Path):
         def has_module(self, module: str) -> bool:
             return False
 
-    from codecrew.gates.base import GateContext
+    from verigate.gates.base import GateContext
 
     ctx = GateContext.build(tmp_path, sandbox=NoTools(tmp_path),
                             config=GateConfig(), evidence_dir=tmp_path / "ev")

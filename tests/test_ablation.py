@@ -11,8 +11,8 @@ import json
 
 import pytest
 
-from codecrew.__main__ import main as cli
-from codecrew.bench.ablation import (
+from verigate.__main__ import main as cli
+from verigate.bench.ablation import (
     Study,
     StudyMismatch,
     claims_ok,
@@ -23,9 +23,9 @@ from codecrew.bench.ablation import (
     task_fingerprint,
     wilson,
 )
-from codecrew.bench.runner import TaskOutcome
-from codecrew.bench.tasks import TASKS
-from codecrew.llm import RateLimited
+from verigate.bench.runner import TaskOutcome
+from verigate.bench.tasks import TASKS
+from verigate.llm import RateLimited
 
 TWO = list(TASKS[:2])
 
@@ -132,9 +132,9 @@ def test_a_locked_leftover_workspace_does_not_stop_the_study(tmp_path, monkeypat
     """Found live: OneDrive held an interrupted run's folder open on Windows."""
     import shutil
 
-    from codecrew.bench.ablation import _fresh_cell_dir
+    from verigate.bench.ablation import _fresh_cell_dir
 
-    leftover = tmp_path / "rep1" / "semver" / ".codecrew"
+    leftover = tmp_path / "rep1" / "semver" / ".verigate"
     leftover.mkdir(parents=True)
     assert _fresh_cell_dir(tmp_path / "rep1", "semver") == tmp_path / "rep1"
     assert not (tmp_path / "rep1" / "semver").exists(), "removable leftovers are removed"

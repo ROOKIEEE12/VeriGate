@@ -1,4 +1,4 @@
-# CodeCrew
+# VeriGate
 
 A multi-agent AI system for collaborative software development — built as a
 **verification pipeline that happens to use AI to write the code**, rather than
@@ -6,19 +6,19 @@ a prompt chain that trusts its own output.
 
 ## Use it on your code
 
-CodeCrew checks a Python project the way a careful reviewer would want it
+VeriGate checks a Python project the way a careful reviewer would want it
 checked, and gives a verdict no AI gets to decide: **VERIFIED**,
 **PARTIALLY VERIFIED** (something blocking could not run) or **UNVERIFIED**
 (something blocking failed). Checking your own code needs no AI model and
 no API key.
 
 ```bash
-pip install "codecrew @ git+https://github.com/ROOKIEEE12/Code_Crew_v2.git"
+pip install "verigate @ git+https://github.com/ROOKIEEE12/Code_Crew_v2.git"
 cd my-project
-codecrew init --ci --pre-commit      # config, .gitignore, CI workflow, pre-commit hook
-codecrew verify . --profile quick    # fast: everything except mutation testing
-codecrew verify .                    # every gate
-codecrew serve                       # the web UI on http://127.0.0.1:8765
+verigate init --ci --pre-commit      # config, .gitignore, CI workflow, pre-commit hook
+verigate verify . --profile quick    # fast: everything except mutation testing
+verigate verify .                    # every gate
+verigate serve                       # the web UI on http://127.0.0.1:8765
 ```
 
 The web UI ships inside release wheels (built by the release workflow). From
@@ -42,15 +42,15 @@ Day to day:
 
 - **Your repository as it is.** src layouts, `pyproject.toml` /
   `requirements*.txt` dependencies (installed once into a cached, isolated
-  environment under `~/.codecrew/envs`, never into your repo), and
-  `[tool.codecrew]` settings for thresholds, excludes and the profile.
+  environment under `~/.verigate/envs`, never into your repo), and
+  `[tool.verigate]` settings for thresholds, excludes and the profile.
 - **Your files are never modified.** Mutation testing runs on a scratch copy.
 - **Fast while you work, thorough before you merge.** `--profile quick` skips
   mutation testing (and so can never say VERIFIED); `--strict` exits non-zero
   unless the verdict is VERIFIED.
 - **Where you already look.** `--sarif` for VS Code and GitHub code
   scanning, `--json`, `--markdown` for CI job summaries, a pre-commit hook
-  (`codecrew-quick`), and `codecrew ci-export` for GitHub Actions.
+  (`verigate-quick`), and `verigate ci-export` for GitHub Actions.
 - **The web UI.** Add a project folder, then Quick or Full check. Each
   project has its verdict history and coverage/mutation trends, findings
   grouped by file with the code around each, per-file trust badges, and
@@ -60,7 +60,7 @@ Day to day:
 Configuration (all optional), in `pyproject.toml`:
 
 ```toml
-[tool.codecrew]
+[tool.verigate]
 profile = "full"                 # or "quick"
 min-coverage = 70                # branch coverage, percent
 min-mutation = 50                # mutation score, percent
@@ -97,7 +97,7 @@ The evidence that this matters:
 
 ## The core design rule
 
-> **No agent may declare its own success.** Every "pass" in CodeCrew comes from
+> **No agent may declare its own success.** Every "pass" in VeriGate comes from
 > a deterministic tool — a compiler, a linter, a static analyzer, a real test
 > run in a sandbox, a coverage number, a mutation score.
 
@@ -131,31 +131,31 @@ free tiers are the default: Groq, Gemini, local Ollama, or the fully offline
 
 ```bash
 # One-time: build the shared tool environment (~1-2 min)
-python -c "from pathlib import Path; from codecrew.sandbox.local import LocalSandbox; LocalSandbox(Path('.')).ensure()"
+python -c "from pathlib import Path; from verigate.sandbox.local import LocalSandbox; LocalSandbox(Path('.')).ensure()"
 
 # What's usable right now?
-python -m codecrew doctor
+python -m verigate doctor
 
 # Verify an existing workspace (no LLM involved)
-python -m codecrew.gates run samples/strength_good    # -> VERIFIED,   exit 0
-python -m codecrew.gates run samples/strength_vibe    # -> UNVERIFIED, exit 1
+python -m verigate.gates run samples/strength_good    # -> VERIFIED,   exit 0
+python -m verigate.gates run samples/strength_vibe    # -> UNVERIFIED, exit 1
 
 # Generate and verify, fully offline via a replay file
-python -m codecrew build "Build an in-memory URL shortener" \
+python -m verigate build "Build an in-memory URL shortener" \
   --out /tmp/shortener --provider scripted \
-  --script codecrew/replays/url_shortener.json --clean
+  --script verigate/replays/url_shortener.json --clean
 
 # Generate and verify with a real free-tier model
 export GROQ_API_KEY=...      # or GEMINI_API_KEY, or run Ollama
-python -m codecrew build "Build a CSV column summariser" --out /tmp/csvtool
+python -m verigate build "Build a CSV column summariser" --out /tmp/csvtool
 
 # The web UI: spec review, live gate board, per-file trust badges
 (cd web && npm ci && npm run build)  # once; needs Node 20+
-pip install -e .                     # the `codecrew` command
-codecrew serve                       # open http://127.0.0.1:8765
+pip install -e .                     # the `verigate` command
+verigate serve                       # open http://127.0.0.1:8765
 
 # Re-run the same gates in GitHub Actions on every push
-codecrew ci-export .
+verigate ci-export .
 ```
 
 Gate flags: `--only G1,G2`, `--disable G4`, `--sandbox docker`,
@@ -201,7 +201,7 @@ failure never hides every other problem.
   a declared-but-uninstalled dependency are an `ERROR`, not a test `FAIL`.
 - **Code with no tests FAILs.** It is not "nothing to check" — it is the output
   the project exists to prevent.
-- **A crashed gate is `ERROR`, not `FAIL`.** A bug in CodeCrew must never be
+- **A crashed gate is `ERROR`, not `FAIL`.** A bug in VeriGate must never be
   reported as a defect in the code under test, and must never read as clean.
 
 ## Mutation testing: the headline metric
@@ -214,7 +214,7 @@ swapped operator, a shifted constant, a discarded return value. If the suite
 still passes with the change applied, the mutant *survived*: that behaviour is
 unconstrained by the tests.
 
-The engine ([`codecrew/mutation.py`](codecrew/mutation.py)) is written from
+The engine ([`verigate/mutation.py`](verigate/mutation.py)) is written from
 scratch rather than delegated to an off-the-shelf runner, because the score is
 the project's central claim and needs to be inspectable; because existing
 runners are fragile on Windows and hard to time-bound; and because Phase 2
@@ -266,13 +266,13 @@ different guarantees, and the report always states which one ran:
 
 ### Provider-agnostic, free by default
 
-`python -m codecrew doctor` reports what is usable. `auto` walks Groq →
+`python -m verigate doctor` reports what is usable. `auto` walks Groq →
 Gemini → Ollama and picks the first available; **Anthropic is deliberately
 excluded from `auto`**, because a default that silently spends money is the
 wrong default. Requests go out over `urllib`, so there is no third-party HTTP
 dependency.
 
-Calls are routed by task difficulty ([`llm/client.py`](codecrew/llm/client.py)):
+Calls are routed by task difficulty ([`llm/client.py`](verigate/llm/client.py)):
 mechanical work (`FORMAT`) goes to the cheap model, reasoning (`GENERATE`,
 `DIAGNOSE`, `PATCH`) to the strongest available. Temperature is 0 by default.
 Rate limits are treated as the normal path, not an error path — free tiers
@@ -282,7 +282,7 @@ throttle hard, so retries use exponential backoff with jitter.
 
 A large share of multi-agent failures are hand-off failures, not reasoning
 failures. Every agent's output is validated at the boundary
-([`agents/contracts.py`](codecrew/agents/contracts.py)) and a violation is
+([`agents/contracts.py`](verigate/agents/contracts.py)) and a violation is
 retried **with the specific error appended**, so the model is told what was
 wrong rather than asked again and hoped at. Rejected: malformed JSON, missing
 fields, duplicate paths, oversized files, absolute paths, `..` escapes,
@@ -308,7 +308,7 @@ results.
 
 ### The benchmark and the false-confidence metric
 
-`python -m codecrew bench` runs 10 self-authored tasks (4 easy, 4 medium,
+`python -m verigate bench` runs 10 self-authored tasks (4 easy, 4 medium,
 2 security: path traversal and SQL injection) and scores each result against
 **hidden tests** the agent never sees. The headline number is not accuracy
 but **false confidence**: the pipeline said the code was fine, and the hidden
@@ -330,9 +330,9 @@ empty module fails them (able to say no). Without that, a low score could
 just mean a broken test.
 
 ```bash
-python -m codecrew bench --list
-python -m codecrew bench --provider groq --out bench_runs/baseline
-python -m codecrew bench --disable G4 ...     # faster, weaker verdict
+python -m verigate bench --list
+python -m verigate bench --provider groq --out bench_runs/baseline
+python -m verigate bench --disable G4 ...     # faster, weaker verdict
 ```
 
 ### Free-tier model names churn
@@ -344,7 +344,7 @@ in mid-2026, which would have broken the first call. Defaults were updated
 code change:
 
 ```bash
-export CODECREW_MODEL_STRONG=...   CODECREW_MODEL_FAST=...
+export VERIGATE_MODEL_STRONG=...   VERIGATE_MODEL_FAST=...
 ```
 
 A 404 is reported as non-retryable with this hint, rather than retried four
@@ -363,7 +363,7 @@ requirement -> [Spec agent] -> spec.json -> HUMAN APPROVAL
                    +---------> same gate layer <---+
 ```
 
-`python -m codecrew build "<requirement>" --out DIR --mode multi` (the default)
+`python -m verigate build "<requirement>" --out DIR --mode multi` (the default)
 runs it; `--mode single` runs the one-agent baseline through identical gates.
 
 ### Isolation is a property, not a convention
@@ -396,7 +396,7 @@ The spec is JSON rather than YAML so the project stays dependency-free.
 Phase 2 builds the apparatus for the project's central hypothesis — that tests
 written without sight of the code detect more injected bugs than tests the
 implementer wrote about its own work. **It does not assert the hypothesis.**
-`python -m codecrew compare A/results.json B/results.json` puts the two modes
+`python -m verigate compare A/results.json B/results.json` puts the two modes
 side by side on hidden-test pass rate, mutation score, branch coverage and
 false-confidence rate. With 10 tasks and one run each, differences of a single
 task are within noise, and the output says so.
@@ -560,8 +560,8 @@ the AI wrote) without letting the friendlier surface claim more than the
 gates did.
 
 ```bash
-pip install -e .                      # gives you the `codecrew` command
-codecrew serve                        # API + UI on http://127.0.0.1:8765
+pip install -e .                      # gives you the `verigate` command
+verigate serve                        # API + UI on http://127.0.0.1:8765
 # UI development, with hot reload on :3000:
 cd web && npm ci && npm run dev
 ```
@@ -574,9 +574,9 @@ activity log, which lists each agent with exactly the inputs it was allowed
 to see ("Implementer was given only: spec"). The result view shows the
 verdict, the per-file badges with their reasons, the code, every finding,
 the repair log, USAGE.md and the CI workflow. The UI is a static export
-served by `codecrew serve` itself, so running it needs no Node process.
+served by `verigate serve` itself, so running it needs no Node process.
 
-**Per-file trust badges** (`codecrew/badges.py`). VERIFIED / PARTIALLY
+**Per-file trust badges** (`verigate/badges.py`). VERIFIED / PARTIALLY
 VERIFIED / UNVERIFIED per source file, derived only from the gate report: a
 failing test is attributed to the module it tests, a failure nobody can place
 leaves every file unverified, and a file's badge is never better than the
@@ -588,19 +588,19 @@ assumptions, the verdict reads "VERIFIED against an unreviewed spec with 2
 open assumptions": the gates check code against the spec, and nobody checked
 the spec against what the user meant.
 
-**USAGE.md, written without a model** (`codecrew/docs.py`). The synopsis
+**USAGE.md, written without a model** (`verigate/docs.py`). The synopsis
 assigns documentation to a Review/Documentation agent. It is done
 deterministically instead: a model writing prose after verification could
 describe behaviour nothing checked. The guide is rendered from the approved
 spec, and its examples are described as "executed" only when G7 ran them and
 they matched.
 
-**CI export** (`codecrew ci-export`). Writes `.github/workflows/codecrew.yml`,
+**CI export** (`verigate ci-export`). Writes `.github/workflows/verigate.yml`,
 which re-runs the same gates on every push and pull request and puts the
 Markdown report in the job summary. No model and no API key are involved in
 CI. Values that could inject shell into the workflow are refused.
 
-**The local API** (`codecrew/server/`, standard library only). It runs
+**The local API** (`verigate/server/`, standard library only). It runs
 generated code, so it is locked to the person at the machine: loopback bind,
 loopback-only `Host` header (DNS rebinding), browser `Origin` allowlist,
 JSON-only writes (no cross-site form posts), paths confined to `--root`, and
@@ -615,7 +615,7 @@ headless Edge at desktop and narrow widths, not by a user study.
 
 ## Phase 6: evaluation and the four-way ablation
 
-`codecrew eval` runs the study the project's claims rest on. Two factors,
+`verigate eval` runs the study the project's claims rest on. Two factors,
 each isolating one claim:
 
 | Factor | Levels | Claim it tests |
@@ -632,7 +632,7 @@ never saw fail.
 
 **Harder tasks.** Both architectures reached 10/10 on the original suite, so
 it could not separate them. Four tasks were added
-(`codecrew/bench/hard_tasks.py`), each chosen for a rule that is easy to
+(`verigate/bench/hard_tasks.py`), each chosen for a rule that is easy to
 state and easy to get subtly wrong: SemVer 2.0.0 precedence, RFC 4180
 quoting, an expression evaluator written without `eval` (enforced by the
 hidden tests), and a token-bucket rate limiter on an injected clock. Each
@@ -657,8 +657,8 @@ compared on hidden-test passes with an exact McNemar test over paired
 (task, repetition) runs.
 
 ```bash
-codecrew eval --name main --reps 3          # resumable; re-run to continue
-codecrew eval --name main --report          # Markdown report + summary.json
+verigate eval --name main --reps 3          # resumable; re-run to continue
+verigate eval --name main --report          # Markdown report + summary.json
 ```
 
 **Where the live study stands (stated plainly):** it has not produced
@@ -682,7 +682,7 @@ resets. No claim about the architectures is made until it completes.
 
 ### Gate calibration: how accurate is the judge itself?
 
-The ablation measures the pipeline; `codecrew calibrate` measures the gates,
+The ablation measures the pipeline; `verigate calibrate` measures the gates,
 with no model and no quota. Every case has a known right answer: for each of
 the 14 single-module tasks it checks the reference solution with its hidden
 tests, then wrong code (a surviving mutant of the reference, and the
@@ -699,7 +699,7 @@ coding tools check; by construction it passes every one of these cases.
 Results (one run, `--mutants 1`; `expr_eval` yielded no usable
 wrong-but-green case):
 
-| Question | CodeCrew gates | "Tests pass" |
+| Question | VeriGate gates | "Tests pass" |
 |---|---|---|
 | Correct code + its real tests: passed (no false alarm) | **14/14** (95% CI 78-100%) | 14/14 |
 | Wrong code + happy-path tests: caught | **10/16** (62%, CI 39-82%) | 0/16 |
@@ -723,18 +723,18 @@ Read plainly:
   refill off-by-one) and they survive because the gates measure the code
   against its tests, not against the requirement. Only a test written from
   the spec catches them, which is why the build pipeline has an independent
-  Test-Author that never sees the implementation, and why `codecrew verify`
+  Test-Author that never sees the implementation, and why `verigate verify`
   on someone else's code is only as strong as that code's tests.
 
 ```bash
-codecrew calibrate --out calibration_runs/main --mutants 1   # offline, no model
-codecrew calibrate --out calibration_runs/main --report      # re-render
+verigate calibrate --out calibration_runs/main --mutants 1   # offline, no model
+verigate calibrate --out calibration_runs/main --report      # re-render
 ```
 
 ## Layout
 
 ```
-codecrew/
+verigate/
   config.py          thresholds and gate toggles (all tunable for ablations)
   results.py         Status/Severity/Finding/GateResult/GateReport + verdict policy
   mutation.py        the AST mutation engine
@@ -745,10 +745,10 @@ codecrew/
   badges.py          per-file trust badges and the review caveat
   docs.py            USAGE.md, rendered from the spec (no model)
   ci_export.py       GitHub Actions workflow for the gates
-  project.py         a developer's repository: layout, dependencies, [tool.codecrew]
+  project.py         a developer's repository: layout, dependencies, [tool.verigate]
   toml.py            TOML reader (tomllib on 3.11+, a small parser on 3.10)
   sarif.py           SARIF 2.1.0 output for editors and code scanning
-  init.py            `codecrew init`
+  init.py            `verigate init`
   replays/           recorded model answers for the offline demo
   __main__.py        CLI: doctor | init | verify | build | serve | ci-export | bench | compare | eval
   server/            local HTTP API: jobs, approvals, projects, run history
@@ -768,16 +768,16 @@ codecrew/
     security.py      G5      mutation.py  G4      properties.py G6
     runner.py        sequencing, dependency skips, aggregation
     __main__.py      CLI
-web/                 Next.js UI (static export, served by `codecrew serve`)
+web/                 Next.js UI (static export, served by `verigate serve`)
 samples/
   strength_good/     reference workspace: should pass
   strength_vibe/     unverified-AI-output workspace: should fail
-tests/               CodeCrew's own suite
+tests/               VeriGate's own suite
 ```
 
 Evidence for every claim is written to
-`<workspace>/.codecrew/evidence/<run-id>/`, and a machine-readable report to
-`<workspace>/.codecrew/reports/<run-id>.json`. From Phase 1 on, an agent may
+`<workspace>/.verigate/evidence/<run-id>/`, and a machine-readable report to
+`<workspace>/.verigate/reports/<run-id>.json`. From Phase 1 on, an agent may
 only assert a gate outcome by citing one of those files.
 
 ## Roadmap
@@ -855,7 +855,7 @@ rm .claude/auto-commit.disabled        # turn it back on
 AUTO_COMMIT_ALLOW_MAIN=1               # explicitly allow commits on main
 ```
 
-## Running CodeCrew's own tests
+## Running VeriGate's own tests
 
 ```bash
 python -m pytest tests -q

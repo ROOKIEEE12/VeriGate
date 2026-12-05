@@ -78,7 +78,7 @@ const EXPLAIN: Record<string, string> = {
   UNVERIFIED: "A blocking gate failed. Do not ship this without reading the findings.",
   "FAILED TO BUILD": "No code was produced, so there is nothing to verify.",
   "NOT VERIFIED": "The gates have not run on this workspace.",
-  "NOT CHECKED": "There was no code CodeCrew can check here, so nothing was verified.",
+  "NOT CHECKED": "There was no code VeriGate can check here, so nothing was verified.",
 };
 
 export function VerdictBanner({

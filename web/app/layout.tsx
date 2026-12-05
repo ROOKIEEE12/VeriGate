@@ -6,13 +6,13 @@ import { Shell } from "@/components/Shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CodeCrew",
+  title: "VeriGate — Code Verification Control Center",
   description:
-    "Check your code before you trust it: tests, branch coverage, mutation testing, security and dependency checks, with a verdict no AI gets to decide.",
+    "Deterministic code verification: syntax, types, dependencies, tests, branch coverage, security, and mutation testing.",
 };
 
-// Applied before first paint so a saved theme never flashes the other one.
-const THEME_SCRIPT = `try{var t=localStorage.getItem("codecrew-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}`;
+// Applied before first paint so a saved theme never flashes the wrong palette.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("verigate-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;else document.documentElement.dataset.theme="dark"}catch(e){}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

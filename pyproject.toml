@@ -3,7 +3,7 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "codecrew"
+name = "verigate"
 dynamic = ["version"]
 description = "AI writes the code; deterministic gates decide whether to trust it"
 readme = "README.md"
@@ -22,7 +22,7 @@ classifiers = [
 ]
 # The gate layer is deliberately stdlib-only: it is the component that judges
 # everything else, so it must run with a bare Python install. Tools used by
-# the gates are pinned in codecrew/config.py and installed into the sandbox,
+# the gates are pinned in verigate/config.py and installed into the sandbox,
 # not into this project's environment.
 dependencies = []
 
@@ -31,24 +31,24 @@ Homepage = "https://github.com/ROOKIEEE12/Code_Crew_v2"
 Issues = "https://github.com/ROOKIEEE12/Code_Crew_v2/issues"
 
 [project.scripts]
-codecrew = "codecrew.__main__:main"
+verigate = "verigate.__main__:main"
 
 [project.optional-dependencies]
-# For running CodeCrew's own test suite on a machine without the sandbox.
+# For running VeriGate's own test suite on a machine without the sandbox.
 dev = ["pytest>=8.0"]
 
 [tool.setuptools.dynamic]
-version = { attr = "codecrew.__version__" }
+version = { attr = "verigate.__version__" }
 
 [tool.setuptools.packages.find]
-include = ["codecrew*"]
+include = ["verigate*"]
 
-# The built web UI, copied into codecrew/server/ui by the release workflow.
+# The built web UI, copied into verigate/server/ui by the release workflow.
 # In a source checkout it is web/out instead, and this matches nothing.
 [tool.setuptools.package-data]
-"codecrew.server" = ["ui/**/*"]
+"verigate.server" = ["ui/**/*"]
 # Offline demo scripts for the scripted provider (no model, no key).
-"codecrew" = ["replays/*.json"]
+"verigate" = ["replays/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -65,8 +65,8 @@ target-version = "py310"
 python_version = "3.10"
 ignore_missing_imports = true
 
-[tool.codecrew]
-# What CodeCrew checks before it calls this code verified. Full reference:
+[tool.verigate]
+# What VeriGate checks before it calls this code verified. Full reference:
 # https://github.com/ROOKIEEE12/Code_Crew_v2#configuration
 profile = "full"              # "quick" skips mutation testing (never VERIFIED)
 min-coverage = 70             # branch coverage, percent

@@ -6,12 +6,6 @@ import { useToast } from "@/components/Toast";
 import { Pill } from "@/components/Verdict";
 import { api, type Health } from "@/lib/api";
 
-const KEYS: Record<string, { env: string; url: string; note: string }> = {
-  groq: { env: "GROQ_API_KEY", url: "https://console.groq.com/keys", note: "free tier, fastest" },
-  gemini: { env: "GEMINI_API_KEY", url: "https://aistudio.google.com/apikey", note: "free tier" },
-  anthropic: { env: "ANTHROPIC_API_KEY", url: "https://console.anthropic.com/", note: "paid" },
-};
-
 export default function SetupPage() {
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,95 +17,92 @@ export default function SetupPage() {
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));
   }, []);
 
-  const live = health?.providers.filter((p) => p.ready && p.name !== "scripted") ?? [];
-
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">Setup</h1>
-        <p className="mt-1 text-muted">What is ready on this machine, and the commands for the rest.</p>
+      <header className="border-b border-line pb-4">
+        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Environment &amp; Diagnostics</h1>
+        <p className="mt-1 text-sm text-muted">
+          Deterministic verification requires no LLM or API key. Check local gate tools, sandbox isolation, and CLI workflows.
+        </p>
       </header>
-      {error ? <p className="rounded-md bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p> : null}
+
+      {error ? <p className="rounded-lg border border-bad/40 bg-bad-soft px-3.5 py-2.5 text-sm text-bad">{error}</p> : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="card p-5">
-          <h2 className="mb-3 font-semibold">This machine</h2>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Runtime &amp; Sandbox</h2>
           {health ? (
-            <ul className="space-y-3 text-sm">
-              <Row label="CodeCrew" ok>
+            <ul className="space-y-3.5 text-sm">
+              <Row label="VeriGate Core" ok>
                 v{health.version}
-                {health.python ? ` on Python ${health.python}` : ""}
+                {health.python ? ` · Python ${health.python}` : ""}
               </Row>
-              <Row label="Gate tools" ok={!!health.tools?.ready}>
+              <Row label="Gate Tool Venv" ok={!!health.tools?.ready} warn={!health.tools?.ready}>
                 {health.tools?.ready ? (
-                  <span className="break-all">installed in {health.tools.path}</span>
+                  <span className="break-all font-mono text-xs">{health.tools.path}</span>
                 ) : (
-                  <>Installed automatically on the first check (about a minute, needs internet once).</>
+                  <>Auto-provisioned on the first verification run (ruff, mypy, pytest, bandit, detect-secrets, hypothesis).</>
                 )}
               </Row>
-              <Row label="Sandbox" ok={health.sandbox.docker} warn={!health.sandbox.docker}>
+              <Row label="Execution Sandbox" ok={health.sandbox.docker} warn={!health.sandbox.docker}>
                 {health.sandbox.docker
-                  ? "Docker: no network, read-only system, capped CPU and memory."
-                  : "Local virtualenv: isolates dependencies but not the machine. Install Docker for real isolation of AI-written code."}
+                  ? "Docker active: network disabled, read-only root FS, resource caps."
+                  : "Local virtualenv isolation: isolates Python dependencies per project. Install Docker for full OS-level isolation."}
               </Row>
-              <Row label="AI model" ok={live.length > 0} warn={live.length === 0}>
-                {live.length > 0
-                  ? `ready: ${live.map((p) => p.name).join(", ")}`
-                  : "none yet. Only needed to build with AI; checking your own code needs no model."}
+              <Row label="Workspace Roots" ok>
+                <span className="break-all font-mono text-xs">{health.roots.join(", ")}</span>
               </Row>
             </ul>
           ) : (
-            <div className="skeleton h-40 w-full" aria-hidden />
+            <div className="skeleton h-44 w-full" aria-hidden />
           )}
         </section>
 
-        <section className="card p-5 text-sm">
-          <h2 className="mb-1 font-semibold">Add a free AI model</h2>
-          <p className="mb-3 text-muted">
-            Keys are read from environment variables when <code>codecrew serve</code> starts; they are never stored by
-            CodeCrew or sent anywhere except the provider. Restart the server after setting one.
+        <section className="card space-y-3 p-5 text-sm">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Gate Pipeline (G1 – G8)</h2>
+          <p className="text-xs text-muted">
+            Gates execute cheapest-first. Any skipped or failed blocking gate prevents a <code className="font-mono">VERIFIED</code> verdict.
           </p>
-          <ul className="space-y-3">
-            {Object.entries(KEYS).map(([name, k]) => {
-              const ready = health?.providers.find((p) => p.name === name)?.ready;
-              return (
-                <li key={name}>
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{name}</span>
-                    <span className="text-xs text-muted">{k.note}</span>
-                    {ready ? <Pill tone="ok">ready</Pill> : null}
-                    <a href={k.url} target="_blank" rel="noreferrer noopener" className="ml-auto text-xs text-accent hover:underline">
-                      get a key ↗
-                    </a>
-                  </div>
-                  <Command text={`$env:${k.env}="..."   # PowerShell`} />
-                  <Command text={`export ${k.env}=...   # macOS / Linux`} />
-                </li>
-              );
-            })}
-            <li>
-              <span className="font-medium">ollama</span> <span className="text-xs text-muted">local, offline, no key</span>
-              <Command text="ollama pull qwen2.5-coder:7b" />
-            </li>
+          <ul className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+            {[
+              ["G1", "Syntax, ruff & mypy", "Blocking"],
+              ["G8", "Dependency audit", "Blocking"],
+              ["G7", "Spec conformance", "Blocking"],
+              ["G2", "Pytest execution", "Blocking"],
+              ["G3", "Branch coverage", "Blocking"],
+              ["G5", "Bandit & secrets", "Blocking"],
+              ["G4", "AST mutation score", "Blocking"],
+              ["G6", "Hypothesis coverage", "Advisory"],
+            ].map(([id, desc, policy]) => (
+              <li key={id} className="panel flex items-center justify-between px-3 py-2">
+                <span>
+                  <span className="font-mono font-bold text-accent">{id}</span>{" "}
+                  <span className="text-fg">{desc}</span>
+                </span>
+                <span className="text-[11px] text-muted">{policy}</span>
+              </li>
+            ))}
           </ul>
         </section>
       </div>
 
       <section className="card p-5 text-sm">
-        <h2 className="mb-1 font-semibold">Use it every day</h2>
-        <p className="mb-4 text-muted">The same gates, wherever you work. Run these inside your repository.</p>
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <Recipe title="Set the repository up" text="Adds [tool.codecrew] to pyproject.toml, ignores .codecrew/, and optionally CI and a pre-commit hook.">
-            <Command text="codecrew init --ci --pre-commit" />
+        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wider text-muted">Terminal &amp; CI Workflows</h2>
+        <p className="mb-4 text-xs text-muted">
+          Run the exact same deterministic checks from your terminal, pre-commit hook, or GitHub Actions.
+        </p>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Recipe title="Initialize a repository" text="Writes [tool.verigate], ignores .verigate/, adds CI workflow, PR bot & pre-commit hook.">
+            <Command text="python -m verigate init --ci --pr-comment --pre-commit" />
           </Recipe>
-          <Recipe title="While you work" text="Everything except mutation testing; fast enough to run often.">
-            <Command text="codecrew verify . --profile quick" />
+          <Recipe title="Live Watch Mode" text="Re-runs verification automatically whenever you save a file.">
+            <Command text="python -m verigate watch . --profile quick" />
           </Recipe>
-          <Recipe title="Before you merge" text="Every gate. --strict fails unless the verdict is VERIFIED.">
-            <Command text="codecrew verify . --strict" />
+          <Recipe title="Diff-scoped PR / local check" text="Verifies only git-modified files with policy preset enforcement.">
+            <Command text="python -m verigate verify . --changed --preset ai-audit" />
           </Recipe>
-          <Recipe title="In your editor or code scanning" text="SARIF opens in VS Code's SARIF viewer and in GitHub code scanning.">
-            <Command text="codecrew verify . --sarif codecrew.sarif" />
+          <Recipe title="SARIF & VS Code Extension" text="Load SARIF diagnostics in VS Code (see integrations/vscode/) or GitHub code scanning.">
+            <Command text="python -m verigate verify . --sarif verigate.sarif" />
           </Recipe>
         </div>
       </section>
@@ -119,30 +110,30 @@ export default function SetupPage() {
   );
 }
 
-function Row({ label, ok, warn, children }: { label: string; ok?: boolean; warn?: boolean; children: ReactNode }) {
+function Row({
+  label,
+  ok,
+  warn,
+  children,
+}: {
+  label: string;
+  ok?: boolean;
+  warn?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <li className="flex gap-3">
-      <span
-        aria-hidden
-        className={`mt-1 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[9px] font-bold text-white ${
-          ok ? "bg-ok" : warn ? "bg-warn" : "bg-line"
-        }`}
-      >
-        {ok ? "✓" : "!"}
-      </span>
-      <div className="min-w-0">
-        <span className="font-medium">{label}</span>
-        <span className="sr-only">{ok ? " (ready)" : " (needs attention)"}</span>
-        <p className="text-muted">{children}</p>
-      </div>
+    <li className="flex flex-wrap items-baseline gap-2 border-b border-line/60 pb-2.5 last:border-b-0 last:pb-0">
+      <span className="w-36 shrink-0 font-medium text-muted">{label}</span>
+      <Pill tone={ok ? "ok" : warn ? "warn" : "muted"}>{ok ? "ready" : warn ? "info" : "pending"}</Pill>
+      <span className="min-w-0 flex-1 text-xs text-fg">{children}</span>
     </li>
   );
 }
 
 function Recipe({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
-    <div>
-      <h3 className="font-medium">{title}</h3>
+    <div className="panel space-y-1.5 p-3.5">
+      <h3 className="text-sm font-semibold">{title}</h3>
       <p className="text-xs text-muted">{text}</p>
       {children}
     </div>
@@ -151,22 +142,15 @@ function Recipe({ title, text, children }: { title: string; text: string; childr
 
 function Command({ text }: { text: string }) {
   const toast = useToast();
+  async function copy() {
+    await navigator.clipboard.writeText(text);
+    toast("Command copied.", "ok");
+  }
   return (
-    <div className="mt-1.5 flex items-center gap-2 rounded-md border border-line bg-code px-3 py-1.5">
-      <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-xs">{text}</code>
-      <button
-        className="shrink-0 text-xs text-muted hover:text-accent"
-        aria-label={`Copy: ${text}`}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(text.split("   #")[0]!.trim());
-            toast("Copied.", "ok");
-          } catch {
-            toast("Your browser blocked the clipboard.", "bad");
-          }
-        }}
-      >
-        copy
+    <div className="mt-1.5 flex items-center gap-2 rounded-md border border-line bg-code px-2.5 py-1.5 font-mono text-xs">
+      <code className="min-w-0 flex-1 select-all overflow-x-auto whitespace-nowrap">{text}</code>
+      <button type="button" className="btn px-2 py-0.5 text-[11px]" onClick={copy}>
+        Copy
       </button>
     </div>
   );

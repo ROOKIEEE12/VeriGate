@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from codecrew.agents import CodeSubmission, ContractError, Spec
+from verigate.agents import CodeSubmission, ContractError, Spec
 
 GOOD_SPEC = {
     "summary": "Clamp a number into an inclusive range.",

@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from codecrew.agents.contracts import (
+from verigate.agents.contracts import (
     MAX_FILES,
     CodeSubmission,
     ContractError,

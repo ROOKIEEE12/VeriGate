@@ -1,7 +1,7 @@
 // Tell the person when a run needs them or has finished, even in another tab.
 // Uses the page title always, and desktop notifications if they allowed them.
 
-const BASE_TITLE = "CodeCrew";
+const BASE_TITLE = "VeriGate";
 
 export function requestNotifications(): void {
   try {
@@ -26,7 +26,7 @@ export function notify(title: string, body: string): void {
       typeof Notification !== "undefined" &&
       Notification.permission === "granted"
     ) {
-      new Notification(title, { body, tag: "codecrew" });
+      new Notification(title, { body, tag: "verigate" });
     }
   } catch {
     /* unsupported */

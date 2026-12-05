@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.config import GateConfig, Thresholds
-from codecrew.gates.base import GateContext
-from codecrew.results import Finding, GateReport, GateResult, Severity, Status
+from verigate.config import GateConfig, Thresholds
+from verigate.gates.base import GateContext
+from verigate.results import Finding, GateReport, GateResult, Severity, Status
 
 
 def result(gate_id: str, status: Status, blocking: bool = True) -> GateResult:
@@ -120,8 +120,8 @@ def workspace(tmp_path: Path) -> Path:
     (tmp_path / "tests" / "test_core.py").write_text("", encoding="utf-8")
     (tmp_path / "conftest.py").write_text("", encoding="utf-8")
     # Our own scaffolding, plus a stale venv: neither is code under test.
-    (tmp_path / ".codecrew" / "evidence").mkdir(parents=True)
-    (tmp_path / ".codecrew" / "junk.py").write_text("z = 3\n", encoding="utf-8")
+    (tmp_path / ".verigate" / "evidence").mkdir(parents=True)
+    (tmp_path / ".verigate" / "junk.py").write_text("z = 3\n", encoding="utf-8")
     (tmp_path / "venv").mkdir()
     (tmp_path / "venv" / "lib.py").write_text("w = 4\n", encoding="utf-8")
     return tmp_path
@@ -129,7 +129,7 @@ def workspace(tmp_path: Path) -> Path:
 
 def context_for(workspace: Path) -> GateContext:
     return GateContext.build(workspace, sandbox=None, config=GateConfig(),
-                             evidence_dir=workspace / ".codecrew" / "evidence")
+                             evidence_dir=workspace / ".verigate" / "evidence")
 
 
 def test_discovery_separates_sources_from_tests(workspace: Path):
@@ -143,7 +143,7 @@ def test_discovery_separates_sources_from_tests(workspace: Path):
 def test_discovery_excludes_scaffolding_and_venvs(workspace: Path):
     ctx = context_for(workspace)
     joined = " ".join(p.as_posix() for p in ctx.source_files)
-    assert ".codecrew" not in joined
+    assert ".verigate" not in joined
     assert "venv" not in joined
 
 

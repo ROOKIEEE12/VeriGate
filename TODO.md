@@ -20,13 +20,13 @@ unmeasured today; nothing here is speculative.
 - [x] Live Groq run of single and multi on all 10 tasks; first live
       reconciliation fix (`password_policy`)
 - [x] **Phase 5** Next.js web UI (spec review, live gate board, activity
-      log), local API (`codecrew serve`), per-file trust badges, USAGE.md
-      from the spec, CI export, `codecrew` console script
+      log), local API (`verigate serve`), per-file trust badges, USAGE.md
+      from the spec, CI export, `verigate` console script
 - [x] Verdict discloses an auto-approved spec with open assumptions
 - [x] **Production readiness**: verify a developer's own repository (src
       layout, declared dependencies in a cached isolated env,
-      `[tool.codecrew]`, quick/full profiles, `--strict`, SARIF), mutation
-      testing on a scratch copy, `codecrew init`, pre-commit hooks, a
+      `[tool.verigate]`, quick/full profiles, `--strict`, SARIF), mutation
+      testing on a scratch copy, `verigate init`, pre-commit hooks, a
       release wheel that carries the UI, and a project-centred web UI with
       history, trends, findings and fix prompts
 
@@ -36,12 +36,12 @@ unmeasured today; nothing here is speculative.
       token quota) and record both outcomes in the README
 - [ ] Run `--mode project --tasks wordstats` against a live model; Phase 4 has
       only been verified with scripted models
-- [x] **Phase 6 harness**: `codecrew eval`, resumable across quota resets,
+- [x] **Phase 6 harness**: `verigate eval`, resumable across quota resets,
       architecture x judge ablation, Wilson intervals, exact McNemar
 - [x] Four harder tasks (semver, csv_line, expr_eval, token_bucket), each
       validated against a reference and a known-wrong answer
 - [ ] Complete the live study: all 14 tasks x 3 conditions x 3 reps
-      (`codecrew eval --name main --reps 3`, resumes where it stopped)
+      (`verigate eval --name main --reps 3`, resumes where it stopped)
 - [ ] Live-run a non-Groq provider (Gemini or Ollama); only request shapes
       are tested offline
 
