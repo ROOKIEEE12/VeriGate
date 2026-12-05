@@ -19,8 +19,8 @@
 #   AUTO_COMMIT_LINT_CMD       override the lint command
 #   AUTO_COMMIT_TEST_CMD       override the test command
 #   AUTO_COMMIT_WEB_CMD        override the web/ checks (typecheck + tests)
-#   CODECREW_PYTHON            interpreter that has pytest and ruff
-#   CODECREW_VENV              venv directory (default ~/.codecrew/venv)
+#   VERIGATE_PYTHON            interpreter that has pytest and ruff
+#   VERIGATE_VENV              venv directory (default ~/.verigate/venv)
 #
 # A good commit message comes from the agent: write a conventional-commit
 # subject to .claude/commit-message.txt before stopping. Without it the hook
@@ -102,7 +102,7 @@ forbidden_reason() {
                                        echo "credentials file"; return ;;
   esac
   case "/$p" in
-    */node_modules/*|*/.next/*|*/web/out/*|*/dist/*|*/build/*|*/__pycache__/*|*/.venv/*|*/venv/*|*/.codecrew/*|*/bench_runs/*|*/.hypothesis/*|*/.mypy_cache/*|*/.ruff_cache/*|*/.pytest_cache/*)
+    */node_modules/*|*/.next/*|*/web/out/*|*/dist/*|*/build/*|*/__pycache__/*|*/.venv/*|*/venv/*|*/.verigate/*|*/bench_runs/*|*/.hypothesis/*|*/.mypy_cache/*|*/.ruff_cache/*|*/.pytest_cache/*)
       echo "build output, dependency or generated directory"; return ;;
   esac
   case "$lower" in
@@ -138,8 +138,8 @@ guard_files < <(changed_files)
 
 # -- 5. find an interpreter and define the checks -----------------------------
 find_python() {
-  local venv="${CODECREW_VENV:-$HOME/.codecrew/venv}" c
-  for c in "${CODECREW_PYTHON:-}" "$venv/Scripts/python.exe" "$venv/bin/python"; do
+  local venv="${VERIGATE_VENV:-$HOME/.verigate/venv}" c
+  for c in "${VERIGATE_PYTHON:-}" "$venv/Scripts/python.exe" "$venv/bin/python"; do
     if [ -n "$c" ] && [ -x "$c" ]; then printf '%s' "$c"; return; fi
   done
   command -v python3 2>/dev/null || command -v python 2>/dev/null || true
@@ -152,7 +152,7 @@ else
   # The same definition of "a real defect" the project's own G1 gate uses:
   # syntax errors, undefined names, broken comparisons. Pure style rules are
   # reported by `ruff check` but must not stop a commit.
-  LINT_CMD="\"$PY\" -m ruff check codecrew tests --select E9,F63,F7,F82"
+  LINT_CMD="\"$PY\" -m ruff check verigate tests --select E9,F63,F7,F82"
 fi
 if [ -n "${AUTO_COMMIT_TEST_CMD:-}" ]; then
   TEST_CMD="$AUTO_COMMIT_TEST_CMD"
@@ -161,10 +161,10 @@ else
   # gate tests, is `python -m pytest tests`.
   TEST_CMD="\"$PY\" -m pytest tests -q -x -m \"not slow\" -p no:cacheprovider --no-header"
 fi
-COMPILE_CMD="\"$PY\" -m compileall -q codecrew tests"
+COMPILE_CMD="\"$PY\" -m compileall -q verigate tests"
 
 if [ -z "$PY" ] && [ -z "${AUTO_COMMIT_TEST_CMD:-}" ]; then
-  fail "No Python interpreter found, so the checks cannot run and nothing will be committed. Set CODECREW_PYTHON."
+  fail "No Python interpreter found, so the checks cannot run and nothing will be committed. Set VERIGATE_PYTHON."
 fi
 
 run_check() {  # run_check <name> <command string>
@@ -244,7 +244,7 @@ else
     TYPE="docs"
   elif ! printf '%s\n' "$ALL_PATHS" | grep -Evq '^tests/'; then
     TYPE="test"
-  elif printf '%s\n' "$NAMES" | grep -Eq '^A[[:space:]]+codecrew/'; then
+  elif printf '%s\n' "$NAMES" | grep -Eq '^A[[:space:]]+verigate/'; then
     TYPE="feat"
   fi
   DIRS="$(printf '%s\n' "$ALL_PATHS" | awk -F/ '{ if (NF>1) print $1"/"; else print $1 }' \

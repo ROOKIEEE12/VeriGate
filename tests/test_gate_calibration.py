@@ -11,8 +11,8 @@ import json
 
 import pytest
 
-from codecrew.gates.syntax import _parse_ruff
-from codecrew.results import Severity
+from verigate.gates.syntax import _parse_ruff
+from verigate.results import Severity
 
 
 def ruff_output(code: str, message: str = "m") -> str:
@@ -34,9 +34,9 @@ def test_real_defects_still_block(code):
 
 def test_a_correct_module_with_an_unused_import_passes_g1(tmp_path):
     """The regression, end to end: this exact shape produced the false alarm."""
-    from codecrew.config import GateConfig
-    from codecrew.gates import GateRunner
-    from codecrew.results import Status
+    from verigate.config import GateConfig
+    from verigate.gates import GateRunner
+    from verigate.results import Status
 
     (tmp_path / "palindrome.py").write_text(
         "from __future__ import annotations\n\n"

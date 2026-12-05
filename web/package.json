@@ -1,9 +1,9 @@
 {
-  "name": "codecrew-web",
+  "name": "verigate-web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Web UI for CodeCrew: build, review the spec, watch the gates, read the verdict.",
+  "description": "Web UI for VeriGate: build, review the spec, watch the gates, read the verdict.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

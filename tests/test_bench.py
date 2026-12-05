@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.bench.hard_tasks import HARD_TASKS
-from codecrew.bench import (
+from verigate.bench.hard_tasks import HARD_TASKS, KNOWN_WRONG
+from verigate.bench import (
     BUILD_FAILED,
     CAUGHT,
     FALSE_ALARM,
@@ -28,8 +28,8 @@ from codecrew.bench import (
     get_tasks,
     summarize,
 )
-from codecrew.config import GateConfig
-from codecrew.llm import LLMConfig, ScriptedProvider
+from verigate.config import GateConfig
+from verigate.llm import LLMConfig, ScriptedProvider
 
 
 def run_hidden(tmp_path: Path, module: str, source: str, hidden: str):
@@ -73,8 +73,8 @@ def test_gates_never_reject_the_reference_solution(task, tmp_path: Path):
     is miscalibrated, whatever it was trying to catch. Only the static gates
     run here, since references ship without their own tests.
     """
-    from codecrew.config import GateConfig
-    from codecrew.gates import GateRunner
+    from verigate.config import GateConfig
+    from verigate.gates import GateRunner
 
     (tmp_path / f"{task.module}.py").write_text(task.reference.lstrip("\n"),
                                                 encoding="utf-8")
@@ -96,47 +96,11 @@ def test_hard_tasks_stay_out_of_the_default_suite():
     assert {t.tier for t in HARD_TASKS} == {"hard"}
 
 
-# Known-wrong programs each hard task must reject: the mistakes the tasks
-# were chosen for. A hidden suite that accepts these would not measure them.
-WRONG = {
-    "semver": ("semver_compare", '''
-def compare_versions(a, b):
-    key = lambda v: v.split("+")[0]
-    return (key(a) > key(b)) - (key(a) < key(b))
-'''),
-    "csv_line": ("csv_line", '''
-def parse_csv_line(line):
-    return line.split(",")
-'''),
-    "expr_eval": ("expr_eval", '''
-def evaluate(expression):
-    import ast
-    return eval(compile(ast.parse(expression, mode="eval"), "<e>", "eval"))
-'''),
-    "token_bucket": ("token_bucket", '''
-import time
-class TokenBucket:
-    def __init__(self, rate, capacity, clock=time.monotonic):
-        if rate <= 0 or capacity <= 0:
-            raise ValueError
-        self.rate, self.capacity, self.clock = rate, capacity, clock
-        self.tokens = capacity
-        self.last = clock()
-    def allow(self, cost=1):
-        now = self.clock()
-        self.tokens += (now - self.last) * self.rate
-        self.last = now
-        if self.tokens >= cost:
-            self.tokens -= cost
-            return True
-        return False
-'''),
-}
 
 
 @pytest.mark.parametrize("task", HARD_TASKS, ids=lambda t: t.id)
 def test_hard_tasks_reject_the_plausible_wrong_answer(task, tmp_path: Path):
-    module, source = WRONG[task.id]
+    module, source = KNOWN_WRONG[task.id]
     assert module == task.module
     result = run_hidden(tmp_path, module, source, task.hidden_tests)
     assert result.returncode != 0, "the hidden tests accepted a known-wrong program"
@@ -218,7 +182,7 @@ def scripted(monkeypatch):
     def factory(responses: list[str]) -> None:
         provider = ScriptedProvider(responses)
         monkeypatch.setattr(
-            "codecrew.llm.client.select_provider",
+            "verigate.llm.client.select_provider",
             lambda name="auto", script=None: provider,
         )
     return factory
@@ -278,7 +242,7 @@ def test_hidden_tests_are_written_outside_the_agents_view(scripted, tmp_path: Pa
     runner.run_task(task)
 
     workspace = tmp_path / "clamp"
-    hidden = workspace / ".codecrew" / "hidden" / "test_hidden.py"
+    hidden = workspace / ".verigate" / "hidden" / "test_hidden.py"
     assert hidden.exists()
     # Not under tests/, so it can never be mistaken for the agent's own.
     assert not (workspace / "tests" / "test_hidden.py").exists()

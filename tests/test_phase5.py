@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.__main__ import main as cli
-from codecrew.agents import Spec
-from codecrew.badges import (
+from verigate.__main__ import main as cli
+from verigate.agents import Spec
+from verigate.badges import (
     PARTIAL,
     UNVERIFIED,
     VERIFIED,
@@ -24,13 +24,13 @@ from codecrew.badges import (
     compute_badges,
     source_files,
 )
-from codecrew.ci_export import export_workflow, render_workflow
-from codecrew.config import GateConfig
-from codecrew.docs import render_usage
-from codecrew.gates import GateRunner
-from codecrew.report import render_markdown
-from codecrew.results import Finding, GateReport, GateResult, Severity, Status
-from codecrew.trace import Tracer
+from verigate.ci_export import export_workflow, render_workflow
+from verigate.config import GateConfig
+from verigate.docs import render_usage
+from verigate.gates import GateRunner
+from verigate.report import render_markdown
+from verigate.results import Finding, GateReport, GateResult, Severity, Status
+from verigate.trace import Tracer
 
 def gate(gate_id: str, status: Status, findings=(), blocking=True, note=None):
     return GateResult(gate_id=gate_id, name=gate_id, status=status, summary="s",
@@ -202,7 +202,7 @@ def test_markdown_report_lists_every_gate_and_what_was_not_verified():
         gate("G4", Status.SKIP, note="blocked by G2"),
         gate("G6", Status.SKIP, blocking=False, note="no property tests")])
     text = render_markdown(report, note="against an unreviewed spec")
-    assert text.startswith("## CodeCrew: PARTIALLY VERIFIED")
+    assert text.startswith("## VeriGate: PARTIALLY VERIFIED")
     assert "| G4 G4 | ⚪ SKIP |" in text
     assert "| G6 G6 (advisory) | ⚪ SKIP |" in text
     assert "advisory: does not change the verdict" in text
@@ -212,7 +212,7 @@ def test_markdown_report_lists_every_gate_and_what_was_not_verified():
 
 def test_the_workflow_runs_only_the_gates():
     text = render_workflow(workspace="app", ref="abc123", disable=("G4",))
-    assert "codecrew verify \"app\" --sandbox local --disable G4" in text
+    assert "verigate verify \"app\" --sandbox local --disable G4" in text
     assert "@abc123" in text
     assert "$GITHUB_STEP_SUMMARY" in text
     assert "permissions:\n  contents: read" in text
@@ -232,7 +232,7 @@ def test_the_workflow_refuses_values_that_could_inject_shell(bad):
 
 def test_export_does_not_overwrite_without_force(tmp_path: Path):
     path = export_workflow(tmp_path)
-    assert path == tmp_path / ".github" / "workflows" / "codecrew.yml"
+    assert path == tmp_path / ".github" / "workflows" / "verigate.yml"
     with pytest.raises(FileExistsError):
         export_workflow(tmp_path)
     export_workflow(tmp_path, force=True)
@@ -240,7 +240,7 @@ def test_export_does_not_overwrite_without_force(tmp_path: Path):
 
 def test_cli_ci_export_prints(capsys):
     assert cli(["ci-export", "--print", "--ref", "v1"]) == 0
-    assert "name: CodeCrew verification" in capsys.readouterr().out
+    assert "name: VeriGate verification" in capsys.readouterr().out
 
 
 # -- live progress ----------------------------------------------------------------------------

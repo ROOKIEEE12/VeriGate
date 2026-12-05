@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from codecrew.llm import (
+from verigate.llm import (
     AnthropicProvider,
     GeminiProvider,
     GroqProvider,
@@ -21,7 +21,7 @@ from codecrew.llm import (
     OllamaProvider,
     ProviderUnavailable,
 )
-from codecrew.llm.base import post_json
+from verigate.llm.base import post_json
 
 MESSAGES = [
     Message("system", "You are terse."),
@@ -47,7 +47,7 @@ class Recorder:
 def record(monkeypatch):
     def install(reply: dict) -> Recorder:
         recorder = Recorder(reply)
-        monkeypatch.setattr("codecrew.llm.providers.post_json", recorder)
+        monkeypatch.setattr("verigate.llm.providers.post_json", recorder)
         return recorder
     return install
 
@@ -87,7 +87,7 @@ def test_gemini_moves_system_prompt_and_renames_assistant(record, monkeypatch):
 
 
 def test_gemini_with_no_candidates_is_an_error_not_empty_text(record, monkeypatch):
-    from codecrew.llm import LLMError
+    from verigate.llm import LLMError
 
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     record({"promptFeedback": {"blockReason": "SAFETY"}})
@@ -130,8 +130,8 @@ def test_missing_key_is_reported_before_any_request(cls, monkeypatch):
 # -- model-name handling (free-tier names churn) -------------------------------
 
 def test_env_overrides_beat_default_models(monkeypatch):
-    monkeypatch.setenv("CODECREW_MODEL_STRONG", "my/strong")
-    monkeypatch.setenv("CODECREW_MODEL_FAST", "my/fast")
+    monkeypatch.setenv("VERIGATE_MODEL_STRONG", "my/strong")
+    monkeypatch.setenv("VERIGATE_MODEL_FAST", "my/fast")
     client = LLMClient(LLMConfig(provider="scripted"),
                        provider=GroqProvider())
     assert client.tiers.strong == "my/strong"
@@ -140,7 +140,7 @@ def test_env_overrides_beat_default_models(monkeypatch):
 
 def test_defaults_do_not_reference_known_retired_models():
     """Groq retired llama-3.3-70b-versatile on 2026-08-16."""
-    from codecrew.llm.client import DEFAULT_TIERS
+    from verigate.llm.client import DEFAULT_TIERS
 
     names = {m for t in DEFAULT_TIERS.values() for m in (t.fast, t.strong)}
     assert "llama-3.3-70b-versatile" not in names
@@ -159,12 +159,12 @@ def test_http_404_is_not_retried_and_names_the_fix(monkeypatch):
     monkeypatch.setattr("urllib.request.urlopen", raise_404)
     with pytest.raises(ProviderUnavailable) as exc:
         post_json("http://x", {})
-    assert "CODECREW_MODEL_STRONG" in str(exc.value)
+    assert "VERIGATE_MODEL_STRONG" in str(exc.value)
 
 
 # -- reasoning models that spend the whole budget thinking -------------------------
 
-from codecrew.llm.base import Provider  # noqa: E402
+from verigate.llm.base import Provider  # noqa: E402
 
 
 class _ThinksTooLong(Provider):
@@ -181,7 +181,7 @@ class _ThinksTooLong(Provider):
 
     def complete(self, messages, *, model=None, temperature=0.0, max_tokens=4096,
                  timeout=120):
-        from codecrew.llm.base import Completion, Usage
+        from verigate.llm.base import Completion, Usage
         self.seen.append(max_tokens)
         if max_tokens < self.enough:
             return Completion(text="", provider="groq", model="m", latency_s=0.0,
@@ -191,7 +191,7 @@ class _ThinksTooLong(Provider):
 
 
 def test_an_empty_truncated_answer_is_retried_with_a_larger_budget():
-    from codecrew.llm import LLMClient, LLMConfig, Message
+    from verigate.llm import LLMClient, LLMConfig, Message
     provider = _ThinksTooLong(enough=8192)
     client = LLMClient(LLMConfig(provider="groq", backoff_base_s=0.0), provider=provider)
     completion = client.complete([Message("user", "hi")])
@@ -203,8 +203,8 @@ def test_an_empty_truncated_answer_is_retried_with_a_larger_budget():
 
 
 def test_a_cut_off_answer_raises_the_budget_for_the_next_call():
-    from codecrew.llm import LLMClient, LLMConfig, Message
-    from codecrew.llm.base import Completion, Usage
+    from verigate.llm import LLMClient, LLMConfig, Message
+    from verigate.llm.base import Completion, Usage
 
     class CutOff(_ThinksTooLong):
         def complete(self, messages, **kw):
@@ -220,8 +220,8 @@ def test_a_cut_off_answer_raises_the_budget_for_the_next_call():
 
 
 def test_the_budget_has_a_ceiling():
-    from codecrew.llm import LLMClient, LLMConfig, Message
-    from codecrew.llm.client import MAX_TOKEN_BUDGET
+    from verigate.llm import LLMClient, LLMConfig, Message
+    from verigate.llm.client import MAX_TOKEN_BUDGET
     provider = _ThinksTooLong(enough=10 ** 9)
     client = LLMClient(LLMConfig(provider="groq", backoff_base_s=0.0, max_retries=8),
                        provider=provider)

@@ -1,7 +1,7 @@
 """Verifying a developer's own repository, not a generated workspace.
 
 Every test here comes from a false alarm or a hazard found by running
-`codecrew verify` on an ordinary src-layout project with one third-party
+`verigate verify` on an ordinary src-layout project with one third-party
 dependency: mypy failing the build over missing type stubs, the
 dependency check not reading pyproject.toml, tests unable to import
 declared packages, and mutation testing editing the user's files in place.
@@ -14,15 +14,15 @@ from pathlib import Path
 
 import pytest
 
-from codecrew import toml
-from codecrew.config import GateConfig
-from codecrew.gates import GateRunner
-from codecrew.gates.base import GateContext, is_excluded_part
-from codecrew.gates.dependencies import declared_packages
-from codecrew.gates.syntax import _parse_mypy
-from codecrew.project import Project, ProjectConfigError
-from codecrew.results import Finding, GateReport, GateResult, Severity, Status
-from codecrew.sarif import render_sarif
+from verigate import toml
+from verigate.config import GateConfig
+from verigate.gates import GateRunner
+from verigate.gates.base import GateContext, is_excluded_part
+from verigate.gates.dependencies import declared_packages
+from verigate.gates.syntax import _parse_mypy
+from verigate.project import Project, ProjectConfigError
+from verigate.results import Finding, GateReport, GateResult, Severity, Status
+from verigate.sarif import render_sarif
 
 PYPROJECT = '''
 [project]
@@ -33,7 +33,7 @@ dependencies = ["python-dateutil>=2.8", "attrs"]
 test = ["freezegun==1.5.1"]
 docs = ["sphinx"]
 
-[tool.codecrew]
+[tool.verigate]
 profile = "quick"
 min-coverage = 85
 disable = ["g6"]
@@ -81,8 +81,8 @@ def test_fallback_parser_reads_a_real_pyproject():
     root = Path(__file__).resolve().parents[1]
     data = toml.loads((root / "pyproject.toml").read_text(encoding="utf-8"),
                       force_fallback=True)
-    assert data["project"]["name"] == "codecrew"
-    assert data["project"]["scripts"]["codecrew"] == "codecrew.__main__:main"
+    assert data["project"]["name"] == "verigate"
+    assert data["project"]["scripts"]["verigate"] == "verigate.__main__:main"
 
 
 # -- project detection -----------------------------------------------------------
@@ -112,7 +112,7 @@ def test_a_src_layout_project_is_understood(repo: Path):
     assert "freezegun==1.5.1" in project.dependencies
     assert "sphinx" not in project.dependencies
     assert project.requirement_files == ["requirements-dev.txt"]
-    assert project.settings_file == "pyproject.toml [tool.codecrew]"
+    assert project.settings_file == "pyproject.toml [tool.verigate]"
 
 
 def test_settings_fold_into_the_gate_config(repo: Path):
@@ -130,15 +130,15 @@ def test_settings_fold_into_the_gate_config(repo: Path):
     ("colour = 1", "unknown"),
 ])
 def test_bad_settings_are_explained(tmp_path: Path, snippet, fragment):
-    (tmp_path / "pyproject.toml").write_text(f"[tool.codecrew]\n{snippet}\n",
+    (tmp_path / "pyproject.toml").write_text(f"[tool.verigate]\n{snippet}\n",
                                              encoding="utf-8")
     with pytest.raises(ProjectConfigError, match=fragment):
         Project.detect(tmp_path)
 
 
 def test_generated_projects_do_not_install_model_chosen_packages(tmp_path: Path):
-    (tmp_path / ".codecrew").mkdir()
-    (tmp_path / ".codecrew" / "plan.json").write_text("{}", encoding="utf-8")
+    (tmp_path / ".verigate").mkdir()
+    (tmp_path / ".verigate" / "plan.json").write_text("{}", encoding="utf-8")
     (tmp_path / "requirements.txt").write_text("leftpad-ai\n", encoding="utf-8")
     project = Project.detect(tmp_path)
     assert project.generated and project.has_dependencies()
@@ -190,7 +190,7 @@ def test_the_report_names_the_setup_it_ran_with(repo: Path):
                         project=Project.detect(repo)).run(only=["G1"])
     assert report.sources == ["src/datekit/__init__.py"]
     assert "src layout: code under src/" in report.notes
-    assert "configuration: pyproject.toml [tool.codecrew]" in report.notes
+    assert "configuration: pyproject.toml [tool.verigate]" in report.notes
 
 
 # -- G1 calibration ---------------------------------------------------------------------
@@ -312,12 +312,12 @@ def test_a_real_project_with_a_dependency_is_verified_end_to_end(tmp_path: Path)
     assert statuses["G4"] is Status.PASS
     # Mutation testing ran on a copy: the user's file was never touched.
     assert source.stat().st_mtime_ns == before
-    assert not list(tmp_path.rglob("*.codecrew-bak"))
+    assert not list(tmp_path.rglob("*.verigate-bak"))
     assert any("installed in an isolated environment" in n for n in report.notes)
 
 
 def test_project_env_is_skipped_when_nothing_is_declared(tmp_path: Path):
-    from codecrew.sandbox.local import LocalSandbox
+    from verigate.sandbox.local import LocalSandbox
     (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
     box = LocalSandbox(tmp_path, venv_dir=tmp_path / "no-venv",
                        project=Project.detect(tmp_path))
@@ -326,8 +326,31 @@ def test_project_env_is_skipped_when_nothing_is_declared(tmp_path: Path):
 
 
 def test_a_src_layout_is_put_on_the_import_path(repo: Path):
-    from codecrew.sandbox.local import LocalSandbox
+    from verigate.sandbox.local import LocalSandbox
     box = LocalSandbox(repo, project=Project.detect(repo))
     assert box._env()["PYTHONPATH"] == str(repo.resolve() / "src")
     clone = box.for_workspace(repo / "copy")
     assert clone._env()["PYTHONPATH"] == str((repo / "copy").resolve() / "src")
+
+
+# -- a folder with no supported code ----------------------------------------------------
+
+def test_a_folder_without_supported_code_is_not_checked_and_does_not_pass(tmp_path: Path):
+    """Unsupported language folders must report NOT CHECKED, never a pass."""
+    (tmp_path / "pom.xml").write_text("<project/>", encoding="utf-8")
+    (tmp_path / "App.java").write_text("class App {}\n", encoding="utf-8")
+    report = GateRunner(tmp_path, GateConfig(), sandbox=_Stub(tmp_path)).run()
+    assert report.verdict() == "NOT CHECKED"
+    assert report.passed is False
+    assert "Java project" in report.notes[-1]
+    assert "No supported source files" in report.notes[-1]
+    rebuilt = GateReport.from_dict({**report.to_dict(), "verdict": report.verdict()})
+    assert rebuilt.verdict() == "NOT CHECKED"
+
+
+def test_cli_exits_non_zero_when_nothing_was_checked(tmp_path: Path, capsys):
+    from verigate.gates.__main__ import main as gates_main
+    (tmp_path / "pom.xml").write_text("<project/>", encoding="utf-8")
+    assert gates_main(["run", str(tmp_path), "--sandbox", "local"]) == 1
+    out = capsys.readouterr().out
+    assert "VERDICT   : NOT CHECKED" in out and "Java project" in out

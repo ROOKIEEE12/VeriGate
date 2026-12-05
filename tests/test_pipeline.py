@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.config import GateConfig
-from codecrew.llm import LLMConfig, ScriptedProvider
-from codecrew.pipeline import Pipeline
-from codecrew.results import Status
+from verigate.config import GateConfig
+from verigate.llm import LLMConfig, ScriptedProvider
+from verigate.pipeline import Pipeline
+from verigate.results import Status
 
 GOOD_SUBMISSION = json.dumps({
     "files": [
@@ -85,7 +85,7 @@ def scripted(monkeypatch):
         provider = ScriptedProvider(responses)
         created.append(provider)
         monkeypatch.setattr(
-            "codecrew.llm.client.select_provider",
+            "verigate.llm.client.select_provider",
             lambda name="auto", script=None: provider,
         )
         return provider
@@ -211,7 +211,7 @@ def test_agent_self_assessment_never_affects_the_verdict(scripted, tmp_path: Pat
 
 def test_path_escape_is_refused_at_write_time(scripted, tmp_path: Path):
     """Defence in depth: the contract rejects it, and so does the writer."""
-    from codecrew.agents.contracts import CodeSubmission, SourceFile
+    from verigate.agents.contracts import CodeSubmission, SourceFile
 
     submission = CodeSubmission(files=[SourceFile("ok.py", "x = 1\n")])
     submission.files.append(SourceFile("../escaped.py", "x = 1\n"))
@@ -230,7 +230,7 @@ def test_run_is_traced_from_start_to_end(scripted, tmp_path: Path):
                         gate_config=GateConfig(sandbox="local"))
     result = pipeline.build("x", tmp_path / "ws", verify=False)
 
-    trace_dir = tmp_path / "ws" / ".codecrew" / "traces"
+    trace_dir = tmp_path / "ws" / ".verigate" / "traces"
     files = list(trace_dir.glob("*.jsonl"))
     assert files, "a trace file must be written"
     kinds = [json.loads(line)["kind"]

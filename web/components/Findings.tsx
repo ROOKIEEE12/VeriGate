@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { FindingView } from "@/lib/api";
 import { fixPrompt, sortFindings } from "@/lib/fixprompt";
 
+import { CodeViewer } from "./CodeViewer";
 import { useToast } from "./Toast";
 import { Pill } from "./Verdict";
 
@@ -21,26 +22,36 @@ const SEVERITY_TONE = {
 export function Findings({
   findings,
   project,
+  projectPath,
   verdict,
 }: {
   findings: FindingView[];
   project: string;
+  projectPath: string;
   verdict: string;
 }) {
   const toast = useToast();
   const [level, setLevel] = useState<Level>("problems");
   const [gate, setGate] = useState<string>("all");
+  const [query, setQuery] = useState("");
+  const [activeFile, setActiveFile] = useState<string | null>(null);
+  const [focusLine, setFocusLine] = useState<number | null>(null);
 
   const gates = useMemo(() => [...new Set(findings.map((f) => f.gate))].sort(), [findings]);
-  const visible = useMemo(
-    () =>
-      sortFindings(findings).filter(
-        (f) =>
-          (level === "all" || ["critical", "high", "medium"].includes(f.severity)) &&
-          (gate === "all" || f.gate === gate),
-      ),
-    [findings, level, gate],
-  );
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sortFindings(findings).filter((f) => {
+      if (level === "problems" && !["critical", "high", "medium"].includes(f.severity)) return false;
+      if (gate !== "all" && f.gate !== gate) return false;
+      if (q) {
+        const hay = `${f.file ?? ""} ${f.code} ${f.message} ${f.gate}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [findings, level, gate, query]);
+
   const groups = useMemo(() => {
     const map = new Map<string, FindingView[]>();
     for (const f of visible) {
@@ -50,35 +61,48 @@ export function Findings({
     return [...map.entries()];
   }, [visible]);
 
+  const selectedFile = useMemo(() => {
+    if (activeFile && groups.some(([file]) => file === activeFile && file !== "(project-wide)")) {
+      return activeFile;
+    }
+    const firstReal = groups.find(([file]) => file !== "(project-wide)")?.[0];
+    return firstReal ?? null;
+  }, [activeFile, groups]);
+
+  const selectedFileFindings = useMemo(
+    () => (selectedFile ? findings.filter((f) => f.file === selectedFile) : []),
+    [findings, selectedFile],
+  );
+
   const problems = findings.filter((f) => ["critical", "high", "medium"].includes(f.severity)).length;
 
   async function copy() {
     const text = fixPrompt(findings, { project, verdict });
     try {
       await navigator.clipboard.writeText(text);
-      toast("Copied. Paste it into your AI assistant, then run the check again.", "ok");
+      toast("Fix prompt copied. Paste into your assistant, then re-verify.", "ok");
     } catch {
-      toast("Could not copy; your browser blocked the clipboard.", "bad");
+      toast("Clipboard blocked by browser.", "bad");
     }
   }
 
   if (findings.length === 0) {
     return (
-      <div className="rounded-lg border border-line bg-surface-2/50 p-6 text-center text-sm">
-        <p className="font-semibold">No findings.</p>
-        <p className="mt-1 text-muted">Every gate that ran reported nothing about specific lines of code.</p>
+      <div className="card p-8 text-center text-sm">
+        <p className="font-semibold text-ok">Zero findings recorded.</p>
+        <p className="mt-1 text-muted">Every executed gate reported zero line-level issues.</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="radiogroup" aria-label="Which findings" className="inline-flex rounded-lg border border-line p-0.5">
+      <div className="card flex flex-wrap items-center gap-2.5 p-3">
+        <div role="radiogroup" aria-label="Severity filter" className="inline-flex rounded-lg border border-line bg-code p-0.5">
           {(
             [
               ["problems", `Problems (${problems})`],
-              ["all", `Everything (${findings.length})`],
+              ["all", `All (${findings.length})`],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -86,105 +110,146 @@ export function Findings({
               role="radio"
               aria-checked={level === value}
               onClick={() => setLevel(value)}
-              className={`rounded-md px-3 py-1 text-sm ${level === value ? "bg-accent-soft font-semibold text-accent" : "text-muted"}`}
+              className={`rounded-md px-3 py-1 text-xs font-medium ${
+                level === value ? "bg-accent-soft font-semibold text-accent" : "text-muted hover:text-fg"
+              }`}
             >
               {label}
             </button>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-sm text-muted">
-          Gate
-          <select className="field w-auto py-1" value={gate} onChange={(e) => setGate(e.target.value)}>
-            <option value="all">all</option>
-            {gates.map((g) => (
-              <option key={g}>{g}</option>
-            ))}
-          </select>
-        </label>
-        <button className="btn ml-auto" onClick={copy} disabled={problems === 0} title="Every medium-or-higher finding, with code, as a prompt">
-          ⧉ Copy fix prompt
+
+        <select
+          aria-label="Filter by gate"
+          className="field w-auto py-1 text-xs"
+          value={gate}
+          onChange={(e) => setGate(e.target.value)}
+        >
+          <option value="all">All gates</option>
+          {gates.map((g) => (
+            <option key={g} value={g}>
+              {g}
+            </option>
+          ))}
+        </select>
+
+        <input
+          type="search"
+          aria-label="Search findings"
+          placeholder="Filter by file, code, or message…"
+          className="field min-w-[180px] flex-1 py-1 text-xs"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+
+        <button
+          className="btn btn-primary ml-auto text-xs"
+          onClick={copy}
+          disabled={problems === 0}
+          title="Copy medium+ findings with line excerpts as a structured fix prompt"
+        >
+          ⧉ Copy Fix Prompt
         </button>
       </div>
 
       {groups.length === 0 ? (
-        <p className="text-sm text-muted">
-          Nothing at this level. {level === "problems" ? "Switch to Everything to see informational notes." : ""}
+        <p className="card p-6 text-center text-sm text-muted">
+          No findings match your current filters.
         </p>
-      ) : null}
+      ) : (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <div className="max-h-[610px] space-y-3 overflow-y-auto pr-1">
+            {groups.map(([file, items]) => {
+              const isRealFile = file !== "(project-wide)";
+              const isSelected = selectedFile === file;
+              return (
+                <section
+                  key={file}
+                  className={`card overflow-hidden transition-colors ${
+                    isSelected ? "border-accent/50" : ""
+                  }`}
+                >
+                  <header className="flex items-center gap-2 border-b border-line bg-surface-2/60 px-3 py-2">
+                    <button
+                      type="button"
+                      disabled={!isRealFile}
+                      onClick={() => {
+                        if (!isRealFile) return;
+                        setActiveFile(file);
+                        setFocusLine(items[0]?.line ?? null);
+                      }}
+                      className="min-w-0 flex-1 truncate text-left font-mono text-xs font-semibold hover:text-accent disabled:cursor-default disabled:hover:text-fg"
+                      title={file}
+                    >
+                      {file}
+                    </button>
+                    <span className="text-[11px] text-muted tabular-nums">
+                      {items.length} {items.length === 1 ? "issue" : "issues"}
+                    </span>
+                  </header>
 
-      {groups.map(([file, items]) => (
-        <section key={file} className="rounded-lg border border-line">
-          <header className="flex items-center gap-2 border-b border-line bg-surface-2/60 px-3 py-2">
-            <span className="min-w-0 flex-1 truncate font-mono text-xs" title={file}>
-              {file}
-            </span>
-            <span className="text-xs text-muted">{items.length}</span>
-          </header>
-          <ul className="divide-y divide-line">
-            {byLine(items).map(([line, group]) => (
-              <li key={line} className="p-3">
-                <ul className="space-y-2">
-                  {group.map((f, i) => (
-                    <li key={i}>
-                      <div className="flex flex-wrap items-center gap-2 text-sm">
-                        <Pill tone={SEVERITY_TONE[f.severity]}>{f.severity}</Pill>
-                        <span className="font-mono text-xs text-muted">
-                          {f.gate}
-                          {f.line ? ` · line ${f.line}` : ""} · {f.code}
-                        </span>
-                        {f.gate_status !== "PASS" && f.blocking ? <Pill tone="bad">blocks the verdict</Pill> : null}
-                      </div>
-                      <p className="mt-1 text-sm">{f.message}</p>
-                      {explain(f) ? <p className="mt-0.5 text-xs text-muted">{explain(f)}</p> : null}
-                    </li>
-                  ))}
-                </ul>
-                {group[0]?.excerpt ? <Excerpt excerpt={group[0].excerpt} /> : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-/** Findings on the same line share one code excerpt. */
-function byLine(items: FindingView[]): [string, FindingView[]][] {
-  const map = new Map<string, FindingView[]>();
-  items.forEach((f, i) => {
-    const key = f.line ? `L${f.line}` : `n${i}`;
-    map.set(key, [...(map.get(key) ?? []), f]);
-  });
-  return [...map.entries()];
-}
-
-/** What to do about a finding, in plain words, for the common kinds. */
-export function explain(f: FindingView): string | null {
-  if (f.code.startsWith("survived-mutant")) {
-    return "CodeCrew changed this line on purpose and every test still passed, so a real bug here would go unnoticed. Add a test whose result depends on this exact condition or value.";
-  }
-  if (f.code === "low-coverage") return "Some branches here never run in the tests. Add tests for the paths that are missed (often the error cases).";
-  if (f.code === "test-failure") return "A test fails. Either the code is wrong or the test expects the wrong thing; the message says which assertion.";
-  if (f.code === "undeclared-dependency") return "Declare the package in pyproject.toml or requirements.txt, so the project installs the same way everywhere.";
-  if (f.code.startsWith("bandit:") || f.code.startsWith("secret")) return "A security scanner flagged this pattern. Check whether untrusted input can reach it.";
-  if (f.code === "mypy:error") return "The type checker found values used inconsistently with their declared types.";
-  return null;
-}
-
-function Excerpt({ excerpt }: { excerpt: NonNullable<FindingView["excerpt"]> }) {
-  return (
-    <pre className="code mt-2 py-1">
-      {excerpt.lines.map((text, k) => {
-        const n = excerpt.start + k;
-        const hit = n === excerpt.line;
-        return (
-          <div key={n} className={`flex ${hit ? "bg-warn-soft" : ""}`}>
-            <span className="w-12 shrink-0 select-none pr-3 text-right text-muted/70">{n}</span>
-            <code className={`whitespace-pre pr-4 ${hit ? "font-semibold" : ""}`}>{text || " "}</code>
+                  <ul className="divide-y divide-line/70">
+                    {items.map((f, i) => (
+                      <li
+                        key={i}
+                        onClick={() => {
+                          if (!isRealFile) return;
+                          setActiveFile(file);
+                          setFocusLine(f.line ?? null);
+                        }}
+                        className={`space-y-1.5 px-3 py-2.5 text-xs ${
+                          isRealFile ? "cursor-pointer hover:bg-surface-2/50" : ""
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Pill tone={SEVERITY_TONE[f.severity]}>{f.severity}</Pill>
+                          <span className="font-mono font-semibold text-accent">{f.gate}</span>
+                          <span className="font-mono text-muted">{f.code}</span>
+                          {f.line ? (
+                            <span className="ml-auto font-mono text-muted tabular-nums">:{f.line}</span>
+                          ) : null}
+                        </div>
+                        <p className="text-sm leading-snug">{f.message}</p>
+                        {f.excerpt ? (
+                          <pre className="code px-2.5 py-1.5 text-[11px]">
+                            {f.excerpt.lines.map((line, k) => {
+                              const n = f.excerpt!.start + k;
+                              const mark = n === f.excerpt!.line;
+                              return (
+                                <div key={n} className={mark ? "bg-bad-soft/70 text-fg -mx-2.5 px-2.5" : "text-muted"}>
+                                  <span className="inline-block w-8 select-none pr-2 text-right opacity-70 tabular-nums">
+                                    {n}
+                                  </span>
+                                  {line}
+                                </div>
+                              );
+                            })}
+                          </pre>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
           </div>
-        );
-      })}
-    </pre>
+
+          <div className="min-w-0">
+            {selectedFile ? (
+              <CodeViewer
+                projectPath={projectPath}
+                file={selectedFile}
+                focusLine={focusLine}
+                findings={selectedFileFindings}
+              />
+            ) : (
+              <div className="card p-8 text-center text-xs text-muted">
+                Findings shown are project-wide; no specific source file is attached.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

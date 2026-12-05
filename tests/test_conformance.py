@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.agents import CodeSubmission, ContractError
-from codecrew.config import GateConfig
-from codecrew.gates import GateRunner
-from codecrew.llm import LLMConfig, ScriptedProvider
-from codecrew.pipeline import Pipeline
-from codecrew.results import Status
+from verigate.agents import CodeSubmission, ContractError
+from verigate.config import GateConfig
+from verigate.gates import GateRunner
+from verigate.llm import LLMConfig, ScriptedProvider
+from verigate.pipeline import Pipeline
+from verigate.results import Status
 
 IMPL = '''
 def clamp(value, low, high):
@@ -43,8 +43,8 @@ SPEC = {
 def workspace_with(tmp_path: Path, spec: dict | None, impl: str = IMPL) -> Path:
     (tmp_path / "clamp.py").write_text(impl.lstrip("\n"), encoding="utf-8")
     if spec is not None:
-        (tmp_path / ".codecrew").mkdir(exist_ok=True)
-        (tmp_path / ".codecrew" / "spec.json").write_text(
+        (tmp_path / ".verigate").mkdir(exist_ok=True)
+        (tmp_path / ".verigate" / "spec.json").write_text(
             json.dumps(spec), encoding="utf-8")
     return tmp_path
 
@@ -121,11 +121,11 @@ def test_not_applicable_does_not_downgrade_the_verdict(tmp_path: Path):
 
 def test_spec_examples_run_in_the_sandbox_not_the_test_process(tmp_path: Path):
     """The checker executes arbitrary code, so it must not run in-process."""
-    evil = ("import os\nos.environ['CODECREW_LEAK'] = 'yes'\n\n"
+    evil = ("import os\nos.environ['VERIGATE_LEAK'] = 'yes'\n\n"
             "def clamp(a, b, c):\n    return a\n")
     run_g7(workspace_with(tmp_path, SPEC, impl=evil))
     import os
-    assert "CODECREW_LEAK" not in os.environ
+    assert "VERIGATE_LEAK" not in os.environ
 
 
 # -- the surface-assertion rule -----------------------------------------------
@@ -168,7 +168,7 @@ GOOD_TESTS = ("import pytest\nfrom clamp import clamp\n\n"
 def scripted(monkeypatch):
     def factory(responses: list[str]) -> ScriptedProvider:
         provider = ScriptedProvider(responses)
-        monkeypatch.setattr("codecrew.llm.client.select_provider",
+        monkeypatch.setattr("verigate.llm.client.select_provider",
                             lambda name="auto", script=None: provider)
         return provider
     return factory

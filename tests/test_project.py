@@ -13,20 +13,20 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.agents import ContractError, ProjectPlan, Spec
-from codecrew.bench import PROJECT_TASKS, TASKS, get_tasks
-from codecrew.config import GateConfig
-from codecrew.gates import GateRunner
-from codecrew.gates import dependencies as deps
-from codecrew.gates.base import GateContext
-from codecrew.gates.dependencies import (
+from verigate.agents import ContractError, ProjectPlan, Spec
+from verigate.bench import PROJECT_TASKS, TASKS, get_tasks
+from verigate.config import GateConfig
+from verigate.gates import GateRunner
+from verigate.gates import dependencies as deps
+from verigate.gates.base import GateContext
+from verigate.gates.dependencies import (
     DependencyGate,
     NetworkUnavailable,
     PackageMissing,
 )
-from codecrew.llm import LLMConfig, ScriptedProvider
-from codecrew.pipeline import Pipeline, owner_module
-from codecrew.results import Finding, GateReport, GateResult, Severity, Status
+from verigate.llm import LLMConfig, ScriptedProvider
+from verigate.pipeline import Pipeline, owner_module
+from verigate.results import Finding, GateReport, GateResult, Severity, Status
 
 # -- a two-module plan ----------------------------------------------------------
 
@@ -138,13 +138,13 @@ class _NoSandbox:
 
 def run_g8(ws: Path):
     ctx = GateContext.build(ws, _NoSandbox(ws), GateConfig(),
-                            ws / ".codecrew" / "evidence")
+                            ws / ".verigate" / "evidence")
     return DependencyGate().execute(ctx)
 
 
 def declare(ws: Path, *names: str) -> None:
-    (ws / ".codecrew").mkdir(exist_ok=True)
-    (ws / ".codecrew" / "plan.json").write_text(json.dumps({
+    (ws / ".verigate").mkdir(exist_ok=True)
+    (ws / ".verigate" / "plan.json").write_text(json.dumps({
         "dependencies": [{"name": n, "purpose": "p"} for n in names]}),
         encoding="utf-8")
 
@@ -268,7 +268,7 @@ def test_g7_checks_every_modules_spec(tmp_path: Path):
         "def tokenize(text):\n    return text.split()\n", encoding="utf-8")
     (tmp_path / "doubler.py").write_text(
         "def double(x):\n    return x * 2\n", encoding="utf-8")
-    specs = tmp_path / ".codecrew" / "specs"
+    specs = tmp_path / ".verigate" / "specs"
     specs.mkdir(parents=True)
 
     def spec(module, signature, call, result):
@@ -371,7 +371,7 @@ def project_script(stats_spec=None) -> list[str]:
 def scripted(monkeypatch):
     def factory(responses: list[str]) -> ScriptedProvider:
         provider = ScriptedProvider(responses)
-        monkeypatch.setattr("codecrew.llm.client.select_provider",
+        monkeypatch.setattr("verigate.llm.client.select_provider",
                             lambda name="auto", script=None: provider)
         return provider
     return factory
@@ -435,7 +435,7 @@ def test_plan_specs_and_requirements_are_saved(scripted, tmp_path: Path):
     project_pipeline().build("text stats", tmp_path / "ws", mode="project",
                              verify=False)
 
-    work = tmp_path / "ws" / ".codecrew"
+    work = tmp_path / "ws" / ".verigate"
     assert json.loads((work / "plan.json").read_text("utf-8"))["summary"]
     assert {p.name for p in (work / "specs").glob("*.json")} == {
         "tokenizer.json", "wordstats.json"}
@@ -571,7 +571,7 @@ def test_a_wrong_spec_example_in_one_module_is_repaired_in_that_module(
         ("spec_defect", "accepted")]
     assert result.passed
 
-    specs = tmp_path / "ws" / ".codecrew" / "specs"
+    specs = tmp_path / "ws" / ".verigate" / "specs"
     fixed = json.loads((specs / "wordstats.json").read_text("utf-8"))
     assert "'total': 2" in fixed["functions"][0]["examples"][0]["result"]
     assert (tmp_path / "ws" / "tokenizer.py").read_text("utf-8") == \

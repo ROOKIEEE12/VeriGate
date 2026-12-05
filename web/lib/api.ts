@@ -1,11 +1,11 @@
-// Typed client for the CodeCrew local API (codecrew/server).
+// Typed client for the VeriGate local API (verigate/server).
 //
-// In production the UI is served by `codecrew serve` itself, so requests go
+// In production the UI is served by `verigate serve` itself, so requests go
 // to the same origin. Under `next dev` the API runs separately on :8765 and
 // allows the dev origin explicitly.
 
 export const API_BASE =
-  process.env.NEXT_PUBLIC_CODECREW_API ??
+  process.env.NEXT_PUBLIC_VERIGATE_API ??
   (process.env.NODE_ENV === "development" ? "http://127.0.0.1:8765" : "");
 
 export type Verdict =
@@ -13,7 +13,8 @@ export type Verdict =
   | "PARTIALLY VERIFIED"
   | "UNVERIFIED"
   | "FAILED TO BUILD"
-  | "NOT VERIFIED";
+  | "NOT VERIFIED"
+  | "NOT CHECKED";
 
 export type GateStatus = "PASS" | "FAIL" | "SKIP" | "ERROR";
 
@@ -47,6 +48,9 @@ export interface GateReport {
   passed: boolean;
   verdict: Verdict;
   counts: Record<GateStatus, number>;
+  notes?: string[];
+  /** False when there was no code to check (no Python source files). */
+  checked?: boolean;
 }
 
 export interface FileBadge {
@@ -54,53 +58,6 @@ export interface FileBadge {
   badge: "VERIFIED" | "PARTIALLY VERIFIED" | "UNVERIFIED";
   reasons: string[];
   notes: string[];
-}
-
-export interface Example {
-  call: string;
-  result?: string;
-  raises?: string;
-}
-
-export interface SpecFunction {
-  signature: string;
-  description: string;
-  raises: string[];
-  examples: Example[];
-}
-
-export interface Spec {
-  summary: string;
-  module: string;
-  functions: SpecFunction[];
-  constraints: string[];
-  security: string[];
-  assumptions: string[];
-  acceptance_criteria: string[];
-  uses: string[];
-}
-
-export interface PlanModule {
-  name: string;
-  responsibility: string;
-  requirement: string;
-  depends_on: string[];
-}
-
-export interface Plan {
-  summary: string;
-  modules: PlanModule[];
-  dependencies: { name: string; purpose: string }[];
-  notes: string[];
-}
-
-export interface RepairStep {
-  round: number;
-  verdict: string | null;
-  targets: string[];
-  instruction: string;
-  outcome: string;
-  note: string;
 }
 
 export interface SourceFileView {
@@ -120,23 +77,10 @@ export interface RunResult {
   mode: string;
   provider: string;
   duration_s: number;
-  cost: {
-    llm_calls?: number;
-    total_tokens?: number;
-    retries?: number;
-    llm_seconds?: number;
-  };
   workspace: string;
   report: GateReport | null;
   badges: FileBadge[];
   files: SourceFileView[];
-  spec: Spec | null;
-  specs: Record<string, Spec>;
-  plan: Plan | null;
-  repairs: RepairStep[];
-  agent_attempts: number;
-  contract_rejections: string[];
-  unverified_claim: string | null;
   usage: string | null;
 }
 
@@ -167,16 +111,8 @@ export interface JobSummary {
   error: string | null;
 }
 
-export interface PendingApproval {
-  type: "spec" | "plan";
-  payload: Spec | Plan;
-  module: string | null;
-  requested: number;
-}
-
 export interface JobDetail extends JobSummary {
   params: Record<string, unknown>;
-  pending: PendingApproval | null;
   result: RunResult | null;
   events: TraceEvent[];
   next: number;
@@ -199,14 +135,31 @@ export interface WorkspaceSummary {
   verdict: Verdict | null;
 }
 
-export interface BuildRequest {
-  kind: "build";
-  requirement: string;
-  mode: "single" | "multi" | "project";
-  provider: string;
-  repair: number;
-  approval: "review" | "auto";
-  script?: string;
+export type PolicyPreset = "default" | "ai-audit" | "web-api" | "library";
+
+export interface VerifyOptions {
+  profile: "quick" | "full";
+  preset?: PolicyPreset;
+  only?: string[];
+  disable?: string[];
+  min_coverage?: number;
+  min_mutation?: number;
+  max_mutants?: number;
+  changed_only?: boolean;
+  base_ref?: string;
+}
+
+export interface ExportPayload {
+  format: "sarif" | "markdown" | "json" | "ci";
+  filename: string;
+  content_type: string;
+  content: string;
+}
+
+export interface InitResponse {
+  written: string[];
+  kept: string[];
+  notes: string[];
 }
 
 export class ApiError extends Error {
@@ -228,7 +181,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     });
   } catch {
     throw new ApiError(
-      "Cannot reach the CodeCrew API. Start it with `codecrew serve`.",
+      "Cannot reach the VeriGate API. Start it with `python -m verigate serve`.",
       0,
     );
   }
@@ -244,13 +197,6 @@ export const api = {
   jobs: () => call<{ jobs: JobSummary[] }>("/api/jobs"),
   job: (id: string, since = 0) =>
     call<JobDetail>(`/api/jobs/${encodeURIComponent(id)}?since=${since}`),
-  submit: (body: BuildRequest | { kind: "verify"; workspace: string }) =>
-    call<JobDetail>("/api/jobs", { method: "POST", body: JSON.stringify(body) }),
-  decide: (id: string, approve: boolean, edited?: Spec | Plan) =>
-    call<{ ok: true }>(`/api/jobs/${encodeURIComponent(id)}/approval`, {
-      method: "POST",
-      body: JSON.stringify(edited ? { approve, edited } : { approve }),
-    }),
   cancel: (id: string) =>
     call<JobSummary>(`/api/jobs/${encodeURIComponent(id)}/cancel`, {
       method: "POST",
@@ -261,7 +207,6 @@ export const api = {
   workspaces: () => call<{ workspaces: WorkspaceSummary[] }>("/api/workspaces"),
   workspace: (path: string) =>
     call<RunResult>(`/api/workspace?path=${encodeURIComponent(path)}`),
-  evaluations: () => call<{ evaluations: Evaluation[] }>("/api/evaluations"),
 };
 
 export interface RunSummary {
@@ -306,6 +251,7 @@ export interface FindingView {
 export interface ProjectInfo {
   config_error: string | null;
   source_root?: string;
+  languages?: string[];
   settings?: Record<string, unknown>;
   settings_file?: string | null;
   dependencies?: number;
@@ -313,6 +259,20 @@ export interface ProjectInfo {
   generated?: boolean;
   install_dependencies?: boolean;
   warnings?: string[];
+}
+
+export interface RunComparison {
+  base: RunSummary;
+  head: RunSummary;
+  deltas: {
+    coverage: number | null;
+    mutation: number | null;
+    tests: number | null;
+    duration_s: number | null;
+  };
+  fixed: FindingView[];
+  introduced: FindingView[];
+  unchanged_count: number;
 }
 
 export interface ProjectDetail extends Omit<ProjectSummary, "history"> {
@@ -339,52 +299,35 @@ export const projectsApi = {
     call<{ path: string; content: string; modified: number }>(
       `/api/project/file?path=${encodeURIComponent(path)}&file=${encodeURIComponent(file)}`,
     ),
-  verify: (path: string, profile: "quick" | "full") =>
-    call<JobDetail>("/api/jobs", {
+  verify: (path: string, options: VerifyOptions | "quick" | "full") => {
+    const body =
+      typeof options === "string"
+        ? { kind: "verify", workspace: path, profile: options }
+        : { kind: "verify", workspace: path, ...options };
+    return call<JobDetail>("/api/jobs", {
       method: "POST",
-      body: JSON.stringify({ kind: "verify", workspace: path, profile }),
+      body: JSON.stringify(body),
+    });
+  },
+  exportReport: (path: string, format: ExportPayload["format"], run?: string) =>
+    call<ExportPayload>(
+      `/api/project/export?path=${encodeURIComponent(path)}&format=${encodeURIComponent(format)}${run ? `&run=${encodeURIComponent(run)}` : ""}`,
+    ),
+  initRepo: (
+    path: string,
+    opts: { ci: boolean; pre_commit: boolean; code_scanning: boolean; pr_comment?: boolean },
+  ) =>
+    call<InitResponse>("/api/project/init", {
+      method: "POST",
+      body: JSON.stringify({ path, ...opts }),
+    }),
+  compare: (path: string, base: string, head: string) =>
+    call<RunComparison>(
+      `/api/project/compare?path=${encodeURIComponent(path)}&base=${encodeURIComponent(base)}&head=${encodeURIComponent(head)}`,
+    ),
+  saveSettings: (path: string, settings: Record<string, unknown>) =>
+    call<ProjectInfo>("/api/project/settings", {
+      method: "POST",
+      body: JSON.stringify({ path, settings }),
     }),
 };
-
-export interface ConditionSummary {
-  condition: string;
-  judge: string;
-  runs: number;
-  built: number;
-  claimed_ok: number;
-  false_confidence: number;
-  false_confidence_rate: number | null;
-  fc_ci: [number, number] | null;
-  hidden_pass_rate: number | null;
-  hp_ci: [number, number] | null;
-  mean_mutation_score: number | null;
-  mean_tokens: number | null;
-}
-
-export interface PairedComparison {
-  a: string;
-  b: string;
-  pairs: number;
-  a_only_pass: number;
-  b_only_pass: number;
-  p_value: number;
-}
-
-export interface GateValue {
-  condition: string;
-  own_tests_false_confidence: number;
-  caught_by_full_gates: number;
-  extra_rejections_of_correct_code: number;
-}
-
-export interface Evaluation {
-  name: string;
-  path: string;
-  meta: { provider?: string; reps?: number; tasks?: string[]; conditions?: string[]; [k: string]: unknown };
-  conditions: ConditionSummary[];
-  paired: PairedComparison[];
-  gate_value: GateValue[];
-  per_task: Record<string, Record<string, string>>;
-  pending: number;
-  completed: number;
-}

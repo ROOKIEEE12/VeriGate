@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.results import Finding, GateReport, GateResult, Severity, Status
-from codecrew.server import JobManager, create_server
-from codecrew.server.projects import (
+from verigate.results import Finding, GateReport, GateResult, Severity, Status
+from verigate.server import JobManager, create_server
+from verigate.server.projects import (
     ProjectError,
     ProjectRegistry,
     findings_with_excerpts,
@@ -27,7 +27,7 @@ def write_report(project: Path, run_id: str, *, status=Status.PASS, coverage=90.
         GateResult("G3", "Branch coverage", status, "cov", score=coverage,
                    findings=list(findings)),
     ], sources=["app.py"])
-    report.write_json(project / ".codecrew" / "reports" / f"{run_id}.json")
+    report.write_json(project / ".verigate" / "reports" / f"{run_id}.json")
 
 
 @pytest.fixture
@@ -75,7 +75,7 @@ def test_history_comes_from_the_reports_on_disk(project):
     write_report(project, "run-1", coverage=60.0, status=Status.FAIL)
     time.sleep(0.02)
     write_report(project, "run-2", coverage=85.0)
-    os.utime(project / ".codecrew" / "reports" / "run-2.json")
+    os.utime(project / ".verigate" / "reports" / "run-2.json")
     detail = project_detail(project)
     assert [h["run_id"] for h in detail["history"]] == ["run-2", "run-1"]
     assert detail["latest"]["coverage"] == 85.0
@@ -101,7 +101,7 @@ def test_findings_carry_the_code_around_them(project):
 def test_paths_outside_the_project_are_never_read(project):
     assert relative_path(project, "../secret.txt") is None
     assert relative_path(project, str(project / "app.py")) == "app.py"
-    from codecrew.server.projects import read_file
+    from verigate.server.projects import read_file
     with pytest.raises(ProjectError) as info:
         read_file(project, "../../etc/passwd")
     assert info.value.status == 403
@@ -150,8 +150,116 @@ def test_projects_api_end_to_end(manager, project):
 
 def test_report_round_trips_through_json(project):
     write_report(project, "r1", findings=[Finding(Severity.HIGH, "x", "y", "app.py", 2)])
-    data = json.loads((project / ".codecrew" / "reports" / "r1.json").read_text())
+    data = json.loads((project / ".verigate" / "reports" / "r1.json").read_text())
     rebuilt = GateReport.from_dict(data)
     assert rebuilt.results[1].findings[0].severity is Severity.HIGH
     assert rebuilt.sources == ["app.py"]
     assert rebuilt.verdict() == data["verdict"]
+
+
+def test_verify_job_accepts_custom_gates_and_thresholds(manager, project):
+    manager.add_project(str(project))
+    job = manager.submit({
+        "kind": "verify",
+        "workspace": str(project),
+        "profile": "quick",
+        "only": ["g1", "G2"],
+        "disable": ["G6"],
+        "min_coverage": 85,
+        "min_mutation": 60,
+        "max_mutants": 25,
+    })
+    assert job.params["only"] == ["G1", "G2"]
+    assert job.params["disable"] == ["G6"]
+    assert job.params["min_coverage"] == 85.0
+    assert job.params["min_mutation"] == 60.0
+    assert job.params["max_mutants"] == 25
+
+    for bad in [
+        {"kind": "verify", "workspace": str(project), "only": []},
+        {"kind": "verify", "workspace": str(project), "only": ["G99"]},
+        {"kind": "verify", "workspace": str(project), "min_coverage": 120},
+        {"kind": "verify", "workspace": str(project), "min_mutation": True},
+        {"kind": "verify", "workspace": str(project), "max_mutants": 0},
+    ]:
+        with pytest.raises(Exception) as exc:
+            manager.submit(bad)
+        assert exc.value.status == 400
+
+
+def test_project_export_init_and_settings_endpoints(manager, project, tmp_path):
+    srv = create_server(port=0, manager=manager)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    import http.client
+    from urllib.parse import quote
+
+    def call(method, path, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
+        headers = {"Host": f"127.0.0.1:{srv.server_address[1]}"}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        conn.request(method, path, json.dumps(body) if body is not None else None, headers)
+        resp = conn.getresponse()
+        data = json.loads(resp.read())
+        conn.close()
+        return resp.status, data
+
+    try:
+        write_report(project, "run-1", findings=[Finding(Severity.HIGH, "B101", "assert used", "app.py", 2)])
+        status, _ = call("POST", "/api/projects", {"path": str(project)})
+        assert status == 201
+
+        # Exports (sarif, markdown, json, ci) + negative checks
+        qpath = quote(str(project))
+        for fmt, expected_name in [
+            ("sarif", "verigate.sarif"),
+            ("markdown", "verigate-run-1.md"),
+            ("json", "verigate-run-1.json"),
+            ("ci", "verigate.yml"),
+        ]:
+            st, data = call("GET", f"/api/project/export?path={qpath}&format={fmt}")
+            assert st == 200 and data["filename"] == expected_name and data["content"]
+
+        st, _ = call("GET", f"/api/project/export?path={qpath}&format=xml")
+        assert st == 400
+        st, _ = call("GET", f"/api/project/export?path={quote(str(tmp_path))}&format=sarif")
+        assert st == 403
+
+        # Settings save on pyproject.toml preserves other tables
+        (project / "pyproject.toml").write_text('[project]\nname = "myapp"\n', encoding="utf-8")
+        st, info = call("POST", "/api/project/settings", {
+            "path": str(project),
+            "settings": {
+                "profile": "quick",
+                "min-coverage": 82,
+                "min-mutation": 65,
+                "exclude": ["scripts/*"],
+                "disable": ["G6"],
+            },
+        })
+        assert st == 200
+        assert info["settings_file"] == "pyproject.toml [tool.verigate]"
+        assert info["settings"]["min-coverage"] == 82.0
+        pyproject_text = (project / "pyproject.toml").read_text(encoding="utf-8")
+        assert '[project]\nname = "myapp"' in pyproject_text
+        assert 'min-coverage = 82' in pyproject_text
+
+        st, _ = call("POST", "/api/project/settings", {
+            "path": str(project),
+            "settings": {"unknown-key": 1},
+        })
+        assert st == 400
+
+        # Init CI & pre-commit
+        st, res = call("POST", "/api/project/init", {
+            "path": str(project),
+            "ci": True,
+            "pre_commit": True,
+            "code_scanning": True,
+        })
+        assert st == 200
+        assert ".github/workflows/verigate.yml" in res["written"]
+        assert ".pre-commit-config.yaml" in res["written"]
+    finally:
+        srv.shutdown()
+        srv.server_close()

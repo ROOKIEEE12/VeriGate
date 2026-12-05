@@ -5,7 +5,7 @@
 
 import type { GateStatus, TraceEvent } from "./api.ts";
 
-/** Execution order, cheapest first (mirrors codecrew/gates/runner.py). */
+/** Execution order, cheapest first (mirrors verigate/gates/runner.py). */
 export const GATES: { id: string; name: string; what: string }[] = [
   { id: "G1", name: "Syntax, lint & types", what: "Does it compile and type-check?" },
   { id: "G8", name: "Dependencies", what: "Are imports real, declared packages?" },

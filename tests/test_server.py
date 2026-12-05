@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.agents import Spec
-from codecrew.server import JobManager, create_server
-from codecrew.server.jobs import JobError
+from verigate.agents import Spec
+from verigate.server import JobManager, create_server
+from verigate.server.jobs import JobError
 
 SPEC = {
     "summary": "Clamp a number.", "module": "clamp",
@@ -28,7 +28,7 @@ SPEC = {
                    "examples": [{"call": "clamp(5, 0, 10)", "result": "5"}]}],
     "assumptions": ["bounds are inclusive"],
 }
-REPLAYS = Path(__file__).resolve().parents[1] / "codecrew" / "replays"
+REPLAYS = Path(__file__).resolve().parents[1] / "verigate" / "replays"
 
 
 def approving_runner(job, manager):
@@ -253,6 +253,22 @@ def test_events_are_size_capped(manager):
     assert len(job.events[-1]["prompt"]) < 2_100
     wait_for(job, {"awaiting_approval"})
     manager.cancel(job.id)
+
+
+def test_client_disconnect_does_not_log_traceback(server, capsys):
+    try:
+        raise ConnectionAbortedError("browser closed tab")
+    except ConnectionAbortedError:
+        server.handle_error(None, ("127.0.0.1", 12345))
+    captured = capsys.readouterr()
+    assert captured.err == ""
+
+    try:
+        raise RuntimeError("unexpected bug")
+    except RuntimeError:
+        server.handle_error(None, ("127.0.0.1", 12345))
+    captured = capsys.readouterr()
+    assert "RuntimeError: unexpected bug" in captured.err
 
 
 # -- end to end ------------------------------------------------------------------------------

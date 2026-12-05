@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from codecrew.agents import AgentFailure, CoderAgent
-from codecrew.llm import LLMClient, LLMConfig, Message, ScriptedProvider, TaskKind
-from codecrew.llm.base import LLMError, RateLimited, Usage
-from codecrew.llm.client import DEFAULT_TIERS, ModelTiers, select_provider
-from codecrew.trace import Tracer
+from verigate.agents import AgentFailure, CoderAgent
+from verigate.llm import LLMClient, LLMConfig, Message, ScriptedProvider, TaskKind
+from verigate.llm.base import LLMError, RateLimited, Usage
+from verigate.llm.client import DEFAULT_TIERS, ModelTiers, select_provider
+from verigate.trace import Tracer
 
 VALID = json.dumps({
     "files": [
@@ -208,7 +208,7 @@ def test_truncated_completions_are_flagged(tmp_path: Path):
 # -- provider selection -------------------------------------------------------
 
 def test_unknown_provider_name_is_rejected():
-    from codecrew.llm import ProviderUnavailable
+    from verigate.llm import ProviderUnavailable
 
     with pytest.raises(ProviderUnavailable, match="unknown provider"):
         select_provider("gpt5")
@@ -216,18 +216,18 @@ def test_unknown_provider_name_is_rejected():
 
 def test_auto_selection_never_picks_a_paid_provider(monkeypatch):
     """A default that silently spends money is the wrong default."""
-    from codecrew.llm.client import AUTO_ORDER
+    from verigate.llm.client import AUTO_ORDER
 
     assert "anthropic" not in AUTO_ORDER
 
 
 def test_auto_selection_explains_itself_when_nothing_is_available(monkeypatch):
-    from codecrew.llm import ProviderUnavailable
+    from verigate.llm import ProviderUnavailable
 
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(
-        "codecrew.llm.providers.OllamaProvider.available",
+        "verigate.llm.providers.OllamaProvider.available",
         lambda self: (False, "no Ollama server on localhost:11434"),
     )
     with pytest.raises(ProviderUnavailable) as exc:
@@ -258,14 +258,14 @@ def test_replay_script_of_trace_objects_loads(tmp_path: Path):
 
 
 def test_missing_replay_script_is_reported_clearly(tmp_path: Path):
-    from codecrew.llm import ProviderUnavailable
+    from verigate.llm import ProviderUnavailable
 
     with pytest.raises(ProviderUnavailable, match="not found"):
         select_provider("scripted", str(tmp_path / "absent.json"))
 
 
 def test_malformed_replay_script_is_reported_clearly(tmp_path: Path):
-    from codecrew.llm import ProviderUnavailable
+    from verigate.llm import ProviderUnavailable
 
     path = tmp_path / "script.json"
     path.write_text('{"not": "an array"}', encoding="utf-8")
@@ -276,7 +276,7 @@ def test_malformed_replay_script_is_reported_clearly(tmp_path: Path):
 # -- response shape parsing ---------------------------------------------------
 
 def test_openai_shape_is_parsed_with_usage():
-    from codecrew.llm.providers import _from_openai_shape
+    from verigate.llm.providers import _from_openai_shape
 
     completion = _from_openai_shape(
         {
@@ -291,7 +291,7 @@ def test_openai_shape_is_parsed_with_usage():
 
 
 def test_empty_choices_is_an_error_not_an_empty_string():
-    from codecrew.llm.providers import _from_openai_shape
+    from verigate.llm.providers import _from_openai_shape
 
     with pytest.raises(LLMError, match="no choices"):
         _from_openai_shape({"choices": []}, "groq", "m", 0.1)

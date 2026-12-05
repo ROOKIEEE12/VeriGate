@@ -1,6 +1,6 @@
-# CodeCrew: working agreement
+# VeriGate: working agreement
 
-CodeCrew is a Python verification pipeline that happens to use LLMs to write
+VeriGate is a Python verification pipeline that happens to use LLMs to write
 code. The one design rule that everything else follows from: **no agent may
 declare its own success.** Every "pass" comes from a deterministic gate (a
 compiler, a linter, a real sandboxed test run, a mutation score), and the gate
@@ -12,26 +12,26 @@ Interpreter: use the shared tool venv, which has pytest, ruff, mypy and
 hypothesis. The system Python has only pytest.
 
 ```bash
-PY="$HOME/.codecrew/venv/Scripts/python.exe"      # Windows; bin/python elsewhere
+PY="$HOME/.verigate/venv/Scripts/python.exe"      # Windows; bin/python elsewhere
 ```
 
 | Purpose | Command |
 |---|---|
-| Compile check | `"$PY" -m compileall -q codecrew tests` |
-| Lint (what blocks a commit) | `"$PY" -m ruff check codecrew tests --select E9,F63,F7,F82` |
+| Compile check | `"$PY" -m compileall -q verigate tests` |
+| Lint (what blocks a commit) | `"$PY" -m ruff check verigate tests --select E9,F63,F7,F82` |
 | Fast tests (~35 s) | `"$PY" -m pytest tests -q -x -m "not slow" -p no:cacheprovider` |
 | Full tests (~3 min) | `"$PY" -m pytest tests -q -p no:cacheprovider` |
-| Full lint (advisory) | `"$PY" -m ruff check codecrew tests` |
-| Verify a workspace | `python -m codecrew.gates run <dir>` |
-| Provider status | `python -m codecrew doctor` |
-| API + built UI | `python -m codecrew serve` (http://127.0.0.1:8765) |
+| Full lint (advisory) | `"$PY" -m ruff check verigate tests` |
+| Verify a workspace | `python -m verigate.gates run <dir>` |
+| Provider status | `python -m verigate doctor` |
+| API + built UI | `python -m verigate serve` (http://127.0.0.1:8765) |
 | UI typecheck / tests | `npm --prefix web run typecheck` / `npm --prefix web test` |
 | UI build (static export to `web/out`) | `npm --prefix web run build` |
 | UI dev server (:3000, talks to :8765) | `npm --prefix web run dev` |
 
 The Python side has no build step and no dependency beyond the standard
 library. The UI in `web/` is Next.js (TypeScript, Tailwind), built as a
-static export that `codecrew serve` hosts; pin exact versions in
+static export that `verigate serve` hosts; pin exact versions in
 `web/package.json` and commit `package-lock.json`. Never commit `web/out`,
 `web/.next` or `web/node_modules`.
 The full lint currently reports a few old style findings (unused import,
@@ -58,7 +58,7 @@ lambda assignment); those are not defects and do not block a commit. Do not
 - **Never**: force-push; amend or rewrite published history; create empty,
   backdated or activity-padding commits; use `--no-verify`.
 - **Never commit**: `.env*` (except `.env.example`), secrets or API keys,
-  private keys, `venv/`, `bench_runs/`, `.codecrew/`, `__pycache__/`, caches,
+  private keys, `venv/`, `bench_runs/`, `.verigate/`, `__pycache__/`, caches,
   or any generated output.
 - **Commit identity** is the repository's configured
   `ROOKIEEE12 <168962806+ROOKIEEE12@users.noreply.github.com>`. Do not add
@@ -72,12 +72,12 @@ checks, and never force-pushes. Disable it with
 
 ## Project rules that are easy to break
 
-- **The gate layer is LLM-free.** Never call a model from `codecrew/gates/`.
+- **The gate layer is LLM-free.** Never call a model from `verigate/gates/`.
 - **A skipped gate is never a pass.** A skipped *blocking* gate downgrades
   the verdict (disabled ones included); advisory gates never decide it.
   "Does not apply" (`Gate.applicable`) is the only way to leave a gate out.
 - **Never modify the user's project.** Gates read it; mutation testing works
-  on a scratch copy; dependency environments live in `~/.codecrew/envs`.
+  on a scratch copy; dependency environments live in `~/.verigate/envs`.
   Model-chosen dependencies of a generated project are not installed
   unless the user opts in.
 - **Environment problems are not verdicts on code.** Missing stubs or an
@@ -103,13 +103,13 @@ checks, and never force-pushes. Disable it with
 
 ## Where things are
 
-`codecrew/gates/` deterministic checks (G1-G8) and the runner;
-`codecrew/agents/` typed-contract agents; `codecrew/pipeline.py`
-single/multi/project builds; `codecrew/repair.py` the reconciliation loop;
-`codecrew/bench/` tasks with hidden tests and the false-confidence metric;
-`codecrew/badges.py`, `docs.py`, `ci_export.py` the Phase 5 surface;
-`codecrew/project.py`, `toml.py`, `sarif.py`, `init.py` real-repository
-support; `codecrew/server/` the local API (`projects.py`: registry and
+`verigate/gates/` deterministic checks (G1-G8) and the runner;
+`verigate/agents/` typed-contract agents; `verigate/pipeline.py`
+single/multi/project builds; `verigate/repair.py` the reconciliation loop;
+`verigate/bench/` tasks with hidden tests and the false-confidence metric;
+`verigate/badges.py`, `docs.py`, `ci_export.py` the Phase 5 surface;
+`verigate/project.py`, `toml.py`, `sarif.py`, `init.py` real-repository
+support; `verigate/server/` the local API (`projects.py`: registry and
 history); `web/` the Next.js UI;
 `tests/` the suite; `samples/` one passing and one deliberately bad workspace.
 `README.md` has the measured results and the known limitations; keep it
