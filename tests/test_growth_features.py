@@ -177,7 +177,7 @@ def test_watch_cycle_and_mtime_snapshot(tmp_path: Path):
     (ws / "test_app.py").write_text("from app import ok\ndef test_ok():\n    assert ok() == 1\n", encoding="utf-8")
     snap1 = snapshot_mtimes(ws)
     assert "app.py" in snap1
-    report = run_watch_cycle(ws, profile="quick")
+    report = run_watch_cycle(ws, profile="quick", sandbox="local")
     assert report.verdict() == "PARTIALLY VERIFIED"
     assert (ws / ".verigate" / "badges.json").is_file()
 
