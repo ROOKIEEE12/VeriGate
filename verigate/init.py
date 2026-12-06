@@ -15,7 +15,7 @@ from .ci_export import WORKFLOW_PATH, render_workflow
 SETTINGS_BLOCK = """
 [tool.verigate]
 # What VeriGate checks before it calls this code verified. Full reference:
-# https://github.com/ROOKIEEE12/Code_Crew_v2#configuration
+# https://github.com/ROOKIEEE12/VeriGate#configuration
 profile = "full"              # "quick" skips mutation testing (never VERIFIED)
 min-coverage = 70             # branch coverage, percent
 min-mutation = 50             # share of injected bugs the tests must catch
@@ -24,7 +24,7 @@ install-dependencies = "auto" # install declared deps into an isolated env
 """
 
 PRE_COMMIT_SNIPPET = """\
-  - repo: https://github.com/ROOKIEEE12/Code_Crew_v2
+  - repo: https://github.com/ROOKIEEE12/VeriGate
     rev: main  # pin a tag or commit SHA
     hooks:
       - id: verigate-quick

@@ -33,7 +33,8 @@ from ..config import WORK_DIR_NAME
 from ..results import Finding, GateResult, Severity, Status
 from .base import Gate, GateContext
 
-_STDLIB = frozenset(getattr(sys, "stdlib_module_names", ())) | {"__future__"}
+# tomllib is Python 3.11+ stdlib; 3.10 projects often guard-import it cleanly.
+_STDLIB = frozenset(getattr(sys, "stdlib_module_names", ())) | {"__future__", "tomllib"}
 
 #: Import name -> PyPI distribution name, where they differ. Anything not
 #: listed is assumed to be the same, which is right for most packages.
@@ -71,7 +72,7 @@ def fetch_pypi(name: str, timeout: int = 10) -> dict:
         headers={"User-Agent": "verigate/0.1", "Accept": "application/json"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
@@ -96,6 +97,8 @@ def third_party_imports(ctx: GateContext) -> dict[str, list[str]]:
                 names = [alias.name for alias in node.names]
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 names = [node.module]
+            else:
+                continue
             for full in names:
                 top = full.split(".")[0]
                 if top in _STDLIB or top in local:

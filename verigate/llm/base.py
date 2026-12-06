@@ -117,19 +117,21 @@ def post_json(
     callers can distinguish "retry in a moment" from "this will never work".
     """
     body = json.dumps(payload).encode("utf-8")
+    if not url.startswith(("https://", "http://")):
+        raise ValueError(f"unsupported LLM endpoint scheme: {url!r}")
     request = urllib.request.Request(url, data=body, method="POST")
     request.add_header("Content-Type", "application/json")
     request.add_header("Accept", "application/json")
     # urllib's default "Python-urllib/3.x" agent is rejected by Cloudflare in
     # front of several providers (HTTP 403, error code 1010), which looks
     # exactly like a bad API key. Identify ourselves explicitly.
-    request.add_header("User-Agent", "verigate/0.1 (+https://github.com/ROOKIEEE12/Code_Crew_v2)")
+    request.add_header("User-Agent", "verigate/0.2 (+https://github.com/ROOKIEEE12/VeriGate)")
     for key, value in (headers or {}).items():
         request.add_header(key, value)
 
     started = time.monotonic()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
             raw = response.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:600]

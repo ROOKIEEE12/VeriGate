@@ -1,7 +1,7 @@
 # pre-commit hooks published by this repository.
 # Use them from another project's .pre-commit-config.yaml:
 #
-#   - repo: https://github.com/ROOKIEEE12/Code_Crew_v2
+#   - repo: https://github.com/ROOKIEEE12/VeriGate
 #     rev: <tag or commit SHA>
 #     hooks:
 #       - id: verigate-quick

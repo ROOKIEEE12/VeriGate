@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 from . import __version__
 from .results import GateReport, Severity
@@ -38,7 +39,7 @@ def render_sarif(report: GateReport, workspace: Path) -> dict:
                     "properties": {"gate": gate.gate_id,
                                    "blocking": gate.blocking},
                 }
-            result = {
+            result: dict[str, Any] = {
                 "ruleId": rule_id,
                 "level": _LEVEL[finding.severity],
                 "message": {"text": finding.message or finding.code},
@@ -47,11 +48,12 @@ def render_sarif(report: GateReport, workspace: Path) -> dict:
             }
             uri = _relative_uri(finding.file, workspace)
             if uri:
-                location = {"physicalLocation": {
-                    "artifactLocation": {"uri": uri, "uriBaseId": "%SRCROOT%"}}}
+                physical: dict[str, Any] = {
+                    "artifactLocation": {"uri": uri, "uriBaseId": "%SRCROOT%"},
+                }
                 if finding.line:
-                    location["physicalLocation"]["region"] = {"startLine": finding.line}
-                result["locations"] = [location]
+                    physical["region"] = {"startLine": finding.line}
+                result["locations"] = [{"physicalLocation": physical}]
             results.append(result)
 
     return {
@@ -61,7 +63,7 @@ def render_sarif(report: GateReport, workspace: Path) -> dict:
             "tool": {"driver": {
                 "name": "VeriGate",
                 "version": __version__,
-                "informationUri": "https://github.com/ROOKIEEE12/Code_Crew_v2",
+                "informationUri": "https://github.com/ROOKIEEE12/VeriGate",
                 "rules": list(rules.values()),
             }},
             "originalUriBaseIds": {"%SRCROOT%": {"uri": workspace.as_uri() + "/"}},

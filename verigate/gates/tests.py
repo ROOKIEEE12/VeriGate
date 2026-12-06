@@ -38,7 +38,7 @@ class TestGate(Gate):
                 )],
             )
 
-        args = ["python", "-m", "pytest", ctx.test_root, "-q",
+        args = ["python", "-m", "pytest", ctx.test_root,
                 "-p", "no:cacheprovider", "--no-header", "-rf"]
         if ctx.sandbox.has_module("pytest_timeout"):
             # Guards against generated code with an infinite loop.

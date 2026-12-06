@@ -140,7 +140,7 @@ class _Parser:
             self.pos = end + 3
             return raw if quote == "'" else _unescape(raw)
         self.pos += 1
-        out = []
+        out: list[str] = []
         while True:
             if self._eof() or self._peek() == "\n":
                 raise self._error("unterminated string")
@@ -158,7 +158,7 @@ class _Parser:
 
     def _array(self) -> list:
         self.pos += 1
-        items = []
+        items: list[Any] = []
         while True:
             self._skip_blank()
             if self._peek() == "]":

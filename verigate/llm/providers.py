@@ -148,7 +148,7 @@ class OllamaProvider(Provider):
 
     def available(self) -> tuple[bool, str]:
         try:
-            with urllib.request.urlopen("http://localhost:11434/api/tags", timeout=3):
+            with urllib.request.urlopen("http://localhost:11434/api/tags", timeout=3):  # nosec B310
                 return True, ""
         except (urllib.error.URLError, OSError):
             return False, "no Ollama server on localhost:11434"

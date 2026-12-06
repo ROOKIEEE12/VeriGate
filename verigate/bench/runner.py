@@ -254,8 +254,12 @@ class BenchRunner:
 
 def _gate_metrics(result: RunResult) -> dict:
     """Pull the comparable numbers out of the gate report, if there is one."""
-    empty = {"mutation_score": None, "branch_coverage": None,
-             "own_tests_passed": None, "gate_statuses": {}}
+    empty: dict[str, object] = {
+        "mutation_score": None,
+        "branch_coverage": None,
+        "own_tests_passed": None,
+        "gate_statuses": {},
+    }
     if result.report is None:
         return empty
     by_id = {r.gate_id: r for r in result.report.results}
@@ -388,7 +392,7 @@ def render_summary(outcomes: list[TaskOutcome], summary: BenchSummary) -> str:
         f"  caught (correct)    : {summary.caught}",
         f"  false alarm         : {summary.false_alarm}",
         f"build failed          : {summary.build_failed}",
-        f"false-confidence rate : "
+        "false-confidence rate : "
         + ("n/a (nothing was claimed ok)" if rate is None else f"{rate:.0%}"),
         f"own tests green       : {summary.own_tests_passed}/{summary.built}",
         "mean mutation score   : "

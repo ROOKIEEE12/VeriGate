@@ -47,12 +47,15 @@ def run_watch_cycle(
     preset: str | None = None,
     changed_only: bool = False,
     base_ref: str = "HEAD",
+    sandbox: str | None = None,
 ) -> GateReport:
     """Run one verification pass and persist report + badges for the UI."""
     root = workspace.resolve()
     project = Project.detect(root)
     config = GateConfig()
     project.apply(config)
+    if sandbox:
+        config.sandbox = sandbox
     if preset:
         apply_preset(config, preset)
     if profile in PROFILES:
@@ -74,6 +77,7 @@ def watch_workspace(
     preset: str | None = None,
     changed_only: bool = False,
     base_ref: str = "HEAD",
+    sandbox: str | None = None,
     interval_s: float = 1.5,
     max_cycles: int | None = None,
     on_report: Callable[[GateReport], None] | None = None,
@@ -91,7 +95,8 @@ def watch_workspace(
             print(f"[{ts}] {report.verdict()} ({report.duration_s:.1f}s) — {len(report.sources)} file(s)")
 
     emit(run_watch_cycle(root, profile=profile, preset=preset,
-                         changed_only=changed_only, base_ref=base_ref))
+                         changed_only=changed_only, base_ref=base_ref,
+                         sandbox=sandbox))
     cycles += 1
     if max_cycles is not None and cycles >= max_cycles:
         return 0

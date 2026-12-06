@@ -10,6 +10,7 @@ declared packages, and mutation testing editing the user's files in place.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -331,6 +332,55 @@ def test_a_src_layout_is_put_on_the_import_path(repo: Path):
     assert box._env()["PYTHONPATH"] == str(repo.resolve() / "src")
     clone = box.for_workspace(repo / "copy")
     assert clone._env()["PYTHONPATH"] == str((repo / "copy").resolve() / "src")
+
+
+def test_tool_invocation_uses_tool_venv_even_with_project_env(tmp_path: Path):
+    from verigate.sandbox.local import LocalSandbox
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    tool_venv = tmp_path / "tool-venv"
+    dep_env = tmp_path / "dep-env"
+    box = LocalSandbox(tmp_path, venv_dir=tool_venv, project=Project.detect(tmp_path))
+    box.env_dir = dep_env
+    resolved = box._resolve(["python", "-m", "ruff", "check", "."])
+    assert resolved[0] == str(box.python)
+    resolved_pytest = box._resolve(["python", "-m", "pytest", "-q"])
+    assert resolved_pytest[0] == str(box.run_python)
+    path_entries = box._env()["PATH"].split(os.pathsep)
+    assert path_entries[0] == str(box.run_python.parent)
+    assert path_entries[1] == str(box.python.parent)
+
+
+def test_g8_treats_tomllib_as_stdlib_on_python_310(tmp_path: Path):
+    from verigate.gates.dependencies import third_party_imports
+    (tmp_path / "pkg.py").write_text("import tomllib\n", encoding="utf-8")
+    ctx = GateContext.build(tmp_path, sandbox=_Stub(tmp_path),
+                            config=GateConfig(), evidence_dir=tmp_path / "ev")
+    assert "tomllib" not in third_party_imports(ctx)
+
+
+def test_g2_does_not_stack_quiet_flag_over_addopts(tmp_path: Path):
+    from verigate.gates.tests import TestGate
+    from verigate.sandbox.base import ExecResult
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "test_app.py").write_text("def test_ok(): assert True\n", encoding="utf-8")
+
+    seen: list[list[str]] = []
+
+    class RecordingSandbox(_Stub):
+        def has_module(self, name: str) -> bool:
+            return name == "pytest"
+
+        def run(self, args: list[str], *, timeout: int, cwd: str | None = None) -> ExecResult:
+            seen.append(list(args))
+            return ExecResult(command=args, returncode=0, stdout=".\n1 passed in 0.01s\n",
+                              stderr="", duration_s=0.01)
+
+    ctx = GateContext.build(tmp_path, sandbox=RecordingSandbox(tmp_path),
+                            config=GateConfig(), evidence_dir=tmp_path / "ev")
+    result = TestGate().execute(ctx)
+    assert "-q" not in seen[0]
+    assert result.status is Status.PASS
+    assert result.summary == "1 test(s) passed"
 
 
 # -- a folder with no supported code ----------------------------------------------------

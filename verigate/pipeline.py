@@ -273,15 +273,16 @@ class Pipeline:
                     approve=approve, max_rounds=repair_rounds,
                     spec_path=spec_path,
                 )
-                repaired = loop.run(target, submission, report)
-                submission, report = repaired.submission, repaired.report
-                if owner is not None:
-                    specs[owner] = repaired.spec
-                else:
-                    spec = repaired.spec
-                repairs = repaired.steps
-                attempts += repaired.attempts
-                rejections += repaired.rejections
+                if target is not None:
+                    repaired = loop.run(target, submission, report)
+                    submission, report = repaired.submission, repaired.report
+                    if owner is not None:
+                        specs[owner] = repaired.spec
+                    else:
+                        spec = repaired.spec
+                    repairs = repaired.steps
+                    attempts += repaired.attempts
+                    rejections += repaired.rejections
 
         spec_list = list(specs.values()) if specs else ([spec] if spec else [])
         review = None

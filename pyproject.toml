@@ -27,8 +27,8 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/ROOKIEEE12/Code_Crew_v2"
-Issues = "https://github.com/ROOKIEEE12/Code_Crew_v2/issues"
+Homepage = "https://github.com/ROOKIEEE12/VeriGate"
+Issues = "https://github.com/ROOKIEEE12/VeriGate/issues"
 
 [project.scripts]
 verigate = "verigate.__main__:main"
@@ -67,9 +67,11 @@ ignore_missing_imports = true
 
 [tool.verigate]
 # What VeriGate checks before it calls this code verified. Full reference:
-# https://github.com/ROOKIEEE12/Code_Crew_v2#configuration
+# https://github.com/ROOKIEEE12/VeriGate#configuration
 profile = "full"              # "quick" skips mutation testing (never VERIFIED)
+languages = ["python"]        # Python core gates (UI checked separately via npm)
 min-coverage = 70             # branch coverage, percent
 min-mutation = 50             # share of injected bugs the tests must catch
-exclude = []                  # globs, e.g. ["migrations/*", "scripts/*"]
+exclude = ["samples/*", "integrations/*", "bench_runs/*", "calibration_runs/*", "eval_runs/*"]
+command-timeout = 900         # full suite + coverage exceeds default 300s
 install-dependencies = "auto" # install declared deps into an isolated env

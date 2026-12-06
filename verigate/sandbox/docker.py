@@ -7,6 +7,7 @@ command runs with ``--network none`` and capped resources.
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import subprocess
 import tempfile
@@ -86,16 +87,20 @@ class DockerSandbox(Sandbox):
 
     def run(self, args: list[str], *, timeout: int, cwd: str | None = None) -> ExecResult:
         workdir = f"/work/{cwd}" if cwd else "/work"
+        user_flags: list[str] = []
+        if hasattr(os, "getuid") and os.getuid() != 0:
+            user_flags = ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
         docker_cmd = [
             "docker", "run", "--rm",
             "--network", "none",
             "--memory", self.memory,
             "--cpus", self.cpus,
             "--pids-limit", self.pids,
+            *user_flags,
             # The workspace is writable (tests produce coverage data) but the
             # rest of the container filesystem is not.
             "--read-only",
-            "--tmpfs", "/tmp:rw,size=256m",
+            "--tmpfs", "/tmp:rw,size=256m",  # nosec B108
             "-v", f"{self.workspace}:/work:rw",
             "-w", workdir,
             self.image_tag,

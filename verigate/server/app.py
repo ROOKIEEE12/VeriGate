@@ -174,7 +174,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"projects": self.server.manager.projects()})
             if url.path == "/api/project":
                 raw = (query.get("path") or [""])[0]
-                run = (query.get("run") or [None])[0]
+                run_vals = query.get("run") or []
+                run = run_vals[0] if run_vals else None
                 return self._json(self.server.manager.project_detail(raw, run))
             if url.path == "/api/project/file":
                 raw = (query.get("path") or [""])[0]
@@ -183,7 +184,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/project/export":
                 raw = (query.get("path") or [""])[0]
                 fmt = (query.get("format") or ["sarif"])[0]
-                run = (query.get("run") or [None])[0]
+                run_vals = query.get("run") or []
+                run = run_vals[0] if run_vals else None
                 return self._json(self.server.manager.export_project(raw, fmt, run))
             if url.path == "/api/project/compare":
                 raw = (query.get("path") or [""])[0]
@@ -226,13 +228,13 @@ class Handler(BaseHTTPRequestHandler):
                 job = manager.submit(body)
                 return self._json(job.detail(), HTTPStatus.CREATED)
             if url.path in ("/api/projects", "/api/projects/remove"):
-                raw = body.get("path")
-                if not isinstance(raw, str) or not raw.strip():
+                raw_path = body.get("path")
+                if not isinstance(raw_path, str) or not raw_path.strip():
                     raise JobError("'path' must be the project's folder")
                 if url.path.endswith("/remove"):
-                    manager.remove_project(raw.strip())
+                    manager.remove_project(raw_path.strip())
                     return self._json({"ok": True})
-                return self._json(manager.add_project(raw.strip()), HTTPStatus.CREATED)
+                return self._json(manager.add_project(raw_path.strip()), HTTPStatus.CREATED)
             if url.path == "/api/project/init":
                 raw_path = body.get("path")
                 if not isinstance(raw_path, str) or not raw_path.strip():
