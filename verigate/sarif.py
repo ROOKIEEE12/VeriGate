@@ -61,7 +61,7 @@ def render_sarif(report: GateReport, workspace: Path) -> dict:
             "tool": {"driver": {
                 "name": "VeriGate",
                 "version": __version__,
-                "informationUri": "https://github.com/ROOKIEEE12/Code_Crew_v2",
+                "informationUri": "https://github.com/ROOKIEEE12/VeriGate",
                 "rules": list(rules.values()),
             }},
             "originalUriBaseIds": {"%SRCROOT%": {"uri": workspace.as_uri() + "/"}},

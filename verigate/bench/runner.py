@@ -388,7 +388,7 @@ def render_summary(outcomes: list[TaskOutcome], summary: BenchSummary) -> str:
         f"  caught (correct)    : {summary.caught}",
         f"  false alarm         : {summary.false_alarm}",
         f"build failed          : {summary.build_failed}",
-        f"false-confidence rate : "
+        "false-confidence rate : "
         + ("n/a (nothing was claimed ok)" if rate is None else f"{rate:.0%}"),
         f"own tests green       : {summary.own_tests_passed}/{summary.built}",
         "mean mutation score   : "

@@ -95,7 +95,7 @@ class DockerSandbox(Sandbox):
             # The workspace is writable (tests produce coverage data) but the
             # rest of the container filesystem is not.
             "--read-only",
-            "--tmpfs", "/tmp:rw,size=256m",
+            "--tmpfs", "/tmp:rw,size=256m",  # nosec B108
             "-v", f"{self.workspace}:/work:rw",
             "-w", workdir,
             self.image_tag,

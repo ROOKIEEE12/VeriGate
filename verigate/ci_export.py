@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-DEFAULT_SOURCE = "git+https://github.com/ROOKIEEE12/Code_Crew_v2.git"
+DEFAULT_SOURCE = "git+https://github.com/ROOKIEEE12/VeriGate.git"
 WORKFLOW_PATH = Path(".github") / "workflows" / "verigate.yml"
 
 

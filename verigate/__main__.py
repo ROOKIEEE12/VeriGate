@@ -253,7 +253,7 @@ def _doctor() -> int:
             print(f"  [ready]   {name}")
         else:
             print(f"  [missing] {name:10} {reason}")
-    print(f"  [ready]   scripted   (offline, no model required)")
+    print("  [ready]   scripted   (offline, no model required)")
 
     print("\nSandbox")
     print("-" * 60)

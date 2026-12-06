@@ -216,6 +216,10 @@ class LocalSandbox(Sandbox):
 
     def _resolve(self, args: list[str]) -> list[str]:
         if args and args[0] == "python":
+            # ruff's __main__.py resolves its native binary next to sys.executable,
+            # so run it from the tool venv rather than a dependency-only env.
+            if len(args) >= 3 and args[1] == "-m" and args[2] == "ruff":
+                return [str(self.python), *args[1:]]
             return [str(self.run_python), *args[1:]]
         return list(args)
 
@@ -226,6 +230,11 @@ class LocalSandbox(Sandbox):
         env["PYTHONNOUSERSITE"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
+        bin_dirs = [str(self.python.parent)]
+        if self.env_dir:
+            bin_dirs.insert(0, str(self.run_python.parent))
+        existing_path = env.get("PATH", "")
+        env["PATH"] = os.pathsep.join([*bin_dirs, *([existing_path] if existing_path else [])])
         env.pop("PYTHONPATH", None)
         if self._source_root:
             env["PYTHONPATH"] = str(self.workspace / self._source_root)

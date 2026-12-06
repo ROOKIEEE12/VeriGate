@@ -274,7 +274,7 @@ def test_apostrophe_splits_words():
     assert word_frequencies("it's") == {"it": 1, "s": 1}
 
 def test_digits_are_separators():
-    assert word_frequencies("abc123def") == {"abc": 1, "def": 1}
+    assert word_frequencies("abc123def") == {"abc": 1, "def": 1}  # pragma: allowlist secret
 
 def test_empty_text():
     assert word_frequencies("") == {}
