@@ -254,8 +254,12 @@ class BenchRunner:
 
 def _gate_metrics(result: RunResult) -> dict:
     """Pull the comparable numbers out of the gate report, if there is one."""
-    empty = {"mutation_score": None, "branch_coverage": None,
-             "own_tests_passed": None, "gate_statuses": {}}
+    empty: dict[str, object] = {
+        "mutation_score": None,
+        "branch_coverage": None,
+        "own_tests_passed": None,
+        "gate_statuses": {},
+    }
     if result.report is None:
         return empty
     by_id = {r.gate_id: r for r in result.report.results}

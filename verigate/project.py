@@ -121,7 +121,8 @@ class Project:
             except (toml.TomlError, OSError, UnicodeDecodeError) as exc:
                 project.warnings.append(
                     f"pyproject.toml could not be read ({exc}); using defaults")
-        meta = data.get("project") if isinstance(data.get("project"), dict) else {}
+        raw_meta = data.get("project")
+        meta: dict = raw_meta if isinstance(raw_meta, dict) else {}
         project.dependencies = _strings(meta.get("dependencies"))
         extras = meta.get("optional-dependencies")
         if isinstance(extras, dict):
@@ -136,8 +137,10 @@ class Project:
         project.requirement_files = [
             name for name in _REQUIREMENT_FILES if (root / name).is_file()]
 
-        tool = data.get("tool") if isinstance(data.get("tool"), dict) else {}
-        settings = tool.get("verigate") if isinstance(tool.get("verigate"), dict) else None
+        raw_tool = data.get("tool")
+        tool: dict = raw_tool if isinstance(raw_tool, dict) else {}
+        raw_settings = tool.get("verigate")
+        settings: dict | None = raw_settings if isinstance(raw_settings, dict) else None
         if settings is not None:
             project.settings_file = "pyproject.toml [tool.verigate]"
         elif (root / "verigate.toml").is_file():

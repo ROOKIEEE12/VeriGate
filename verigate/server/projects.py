@@ -207,7 +207,7 @@ def project_detail(path: Path, run_id: str | None = None, *,
 def findings_with_excerpts(root: Path, report: GateReport) -> list[dict]:
     """Every finding, with the lines around it when it has a location."""
     cache: dict[str, list[str] | None] = {}
-    out = []
+    out: list[dict] = []
     for gate in report.results:
         for finding in gate.findings:
             if len(out) >= MAX_FINDINGS:

@@ -97,6 +97,8 @@ def third_party_imports(ctx: GateContext) -> dict[str, list[str]]:
                 names = [alias.name for alias in node.names]
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 names = [node.module]
+            else:
+                continue
             for full in names:
                 top = full.split(".")[0]
                 if top in _STDLIB or top in local:

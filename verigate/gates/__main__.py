@@ -181,8 +181,9 @@ def _live_progress(event: dict) -> None:
     elif event.get("phase") == "start":
         sys.stderr.write(f"  {event['gate']} {event['name']} ...")
     elif event.get("phase") == "end":
+        status = str(event.get("status") or "")
         mark = {"PASS": "pass", "FAIL": "FAIL", "SKIP": "skip",
-                "ERROR": "ERROR"}.get(event.get("status"), "?")
+                "ERROR": "ERROR"}.get(status, "?")
         if event.get("summary") == "not run":
             sys.stderr.write(f"  {event['gate']} {event['name']} ... {mark}\n")
         else:

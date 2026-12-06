@@ -150,27 +150,27 @@ def plan_file(source: str) -> _Plan:
             continue
 
         if isinstance(node, ast.Compare) and len(node.ops) == 1:
-            op_type = type(node.ops[0])
-            if op_type in _COMPARE_SWAPS:
-                new = _COMPARE_SWAPS[op_type]
+            cmp_type = type(node.ops[0])
+            if cmp_type in _COMPARE_SWAPS:
+                new_cmp = _COMPARE_SWAPS[cmp_type]
                 candidates.append((
                     node, "comparison",
-                    f"{_OP_SYMBOL[op_type]} -> {_OP_SYMBOL[new]}",
+                    f"{_OP_SYMBOL[cmp_type]} -> {_OP_SYMBOL[new_cmp]}",
                 ))
 
         elif isinstance(node, ast.BinOp) and type(node.op) in _BINOP_SWAPS:
-            op_type = type(node.op)
-            new = _BINOP_SWAPS[op_type]
+            bin_type = type(node.op)
+            new_bin = _BINOP_SWAPS[bin_type]
             candidates.append((
                 node, "arithmetic",
-                f"{_OP_SYMBOL[op_type]} -> {_OP_SYMBOL[new]}",
+                f"{_OP_SYMBOL[bin_type]} -> {_OP_SYMBOL[new_bin]}",
             ))
 
         elif isinstance(node, ast.BoolOp):
-            op_type = type(node.op)
-            other = "or" if op_type is ast.And else "and"
+            bool_type = type(node.op)
+            other = "or" if bool_type is ast.And else "and"
             candidates.append((
-                node, "logical", f"{_OP_SYMBOL[op_type]} -> {other}",
+                node, "logical", f"{_OP_SYMBOL[bool_type]} -> {other}",
             ))
 
         elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
@@ -240,7 +240,9 @@ def apply_mutation(plan: _Plan, index: int) -> str:
     elif operator in ("negation", "return"):
         # These replace a node rather than edit it in place, so they need a
         # transformer that matches on object identity.
-        plan.tree = _Replacer(node, operator).visit(plan.tree)
+        visited = _Replacer(node, operator).visit(plan.tree)
+        if isinstance(visited, ast.Module):
+            plan.tree = visited
     else:  # pragma: no cover - defensive
         raise ValueError(f"unknown mutation operator: {operator}")
 
